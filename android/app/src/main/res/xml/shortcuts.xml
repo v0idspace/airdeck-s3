@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="trackpad"
+        android:shortcutLongLabel="@string/shortcut_trackpad_long"
+        android:shortcutShortLabel="@string/shortcut_trackpad_short">
+        <intent
+            android:action="com.antigravity.hidbridge.ACTION_OPEN_MODE"
+            android:targetClass="com.antigravity.hidbridge.MainActivity"
+            android:targetPackage="com.antigravity.hidbridge">
+            <extra
+                android:name="mode"
+                android:value="trackpad" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="phone_kb"
+        android:shortcutLongLabel="@string/shortcut_phone_kb_long"
+        android:shortcutShortLabel="@string/shortcut_phone_kb_short">
+        <intent
+            android:action="com.antigravity.hidbridge.ACTION_OPEN_MODE"
+            android:targetClass="com.antigravity.hidbridge.MainActivity"
+            android:targetPackage="com.antigravity.hidbridge">
+            <extra
+                android:name="mode"
+                android:value="phone_kb" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="keyboard"
+        android:shortcutLongLabel="@string/shortcut_keyboard_long"
+        android:shortcutShortLabel="@string/shortcut_keyboard_short">
+        <intent
+            android:action="com.antigravity.hidbridge.ACTION_OPEN_MODE"
+            android:targetClass="com.antigravity.hidbridge.MainActivity"
+            android:targetPackage="com.antigravity.hidbridge">
+            <extra
+                android:name="mode"
+                android:value="keyboard" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="gamepad"
+        android:shortcutLongLabel="@string/shortcut_gamepad_long"
+        android:shortcutShortLabel="@string/shortcut_gamepad_short">
+        <intent
+            android:action="com.antigravity.hidbridge.ACTION_OPEN_MODE"
+            android:targetClass="com.antigravity.hidbridge.MainActivity"
+            android:targetPackage="com.antigravity.hidbridge">
+            <extra
+                android:name="mode"
+                android:value="gamepad" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="remote"
+        android:shortcutLongLabel="@string/shortcut_shutter_long"
+        android:shortcutShortLabel="@string/shortcut_shutter_short">
+        <intent
+            android:action="com.antigravity.hidbridge.ACTION_OPEN_MODE"
+            android:targetClass="com.antigravity.hidbridge.MainActivity"
+            android:targetPackage="com.antigravity.hidbridge">
+            <extra
+                android:name="mode"
+                android:value="remote" />
+        </intent>
+    </shortcut>
+</shortcuts>

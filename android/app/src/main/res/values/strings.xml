@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">S3 HID Bridge</string>
+    <string name="shortcut_trackpad_short">Trackpad</string>
+    <string name="shortcut_trackpad_long">Open Trackpad Mode</string>
+    <string name="shortcut_keyboard_short">Landscape KB</string>
+    <string name="shortcut_keyboard_long">Open Landscape Keyboard</string>
+    <string name="shortcut_phone_kb_short">Phone KB</string>
+    <string name="shortcut_phone_kb_long">Open Phone Keyboard Forwarder</string>
+    <string name="shortcut_gamepad_short">Gamepad</string>
+    <string name="shortcut_gamepad_long">Open Gamepad Mode</string>
+    <string name="shortcut_shutter_short">Shutter</string>
+    <string name="shortcut_shutter_long">Open Remote &amp; Camera Shutter</string>
+</resources>

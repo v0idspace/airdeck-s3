@@ -1,0 +1,123 @@
+package com.antigravity.hidbridge.ble
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HidProtocolTest {
+
+    @Test
+    fun encodeMouseMove_packsSignedBytesAndMask() {
+        val pkt = HidProtocol.encodeMouseMove(
+            dx = -12,
+            dy = 45,
+            wheel = -3,
+            pan = 4,
+            buttonsMask = HidProtocol.MOUSE_LEFT or HidProtocol.MOUSE_RIGHT,
+        )
+        assertArrayEquals(
+            byteArrayOf(0x01, (-12).toByte(), 45, (-3).toByte(), 4, 0x03),
+            pkt,
+        )
+    }
+
+    @Test
+    fun encodeKeyboardRaw_packsModifiersAndSixKeys() {
+        val pkt = HidProtocol.encodeKeyboardRaw(
+            modifiers = HidKeyCodes.MOD_LCTRL or HidKeyCodes.MOD_LSHIFT,
+            keys = intArrayOf(HidKeyCodes.KEY_C, HidKeyCodes.KEY_V),
+        )
+        assertArrayEquals(
+            byteArrayOf(0x03, 0x03, HidKeyCodes.KEY_C.toByte(), HidKeyCodes.KEY_V.toByte(), 0, 0, 0, 0),
+            pkt,
+        )
+    }
+
+    @Test
+    fun encodeGamepadState_packsLittleEndianButtons() {
+        val buttons = HidKeyCodes.GP_A or HidKeyCodes.GP_START or HidKeyCodes.GP_R3
+        val pkt = HidProtocol.encodeGamepadState(
+            lx = -127,
+            ly = 127,
+            rx = 10,
+            ry = -10,
+            lt = -128,
+            rt = 127,
+            hat = HidKeyCodes.HAT_UP_RIGHT,
+            buttons = buttons,
+        )
+        assertEquals(12, pkt.size)
+        assertEquals(HidProtocol.OP_GAMEPAD_STATE, pkt[0])
+        assertEquals((-127).toByte(), pkt[1])
+        assertEquals(127.toByte(), pkt[2])
+        assertEquals(HidKeyCodes.HAT_UP_RIGHT.toByte(), pkt[7])
+        val decodedButtons =
+            (pkt[8].toInt() and 0xFF) or
+                ((pkt[9].toInt() and 0xFF) shl 8) or
+                ((pkt[10].toInt() and 0xFF) shl 16) or
+                ((pkt[11].toInt() and 0xFF) shl 24)
+        assertEquals(buttons, decodedButtons)
+    }
+
+    @Test
+    fun encodeConsumerControl_encodesUsageLittleEndian() {
+        val pkt = HidProtocol.encodeConsumerControl(HidKeyCodes.CONSUMER_HOME, HidProtocol.CONSUMER_TAP)
+        assertArrayEquals(byteArrayOf(0x07, 0x23, 0x02, 0x00), pkt)
+    }
+
+    @Test
+    fun encodeTextBurstChunks_splitsLongPayloadAndClampsDelay() {
+        val longText = "A".repeat(400)
+        val chunks = HidProtocol.encodeTextBurstChunks(delayMs = 1, text = longText)
+        assertEquals(3, chunks.size)
+        assertEquals(2 + HidProtocol.MAX_TEXT_CHUNK_BYTES, chunks[0].size)
+        assertEquals(2, chunks[0][1].toInt()) // clamped min 2ms
+        assertTrue(chunks.sumOf { it.size - 2 } == 400)
+    }
+
+    @Test
+    fun decodeHostStatus_parsesFlagsAndProfilesCorrectly() {
+        val legacy = HidProtocol.decodeHostStatus(
+            byteArrayOf(HidProtocol.OP_HOST_STATUS, 1, 0, 0x07, 1),
+        )
+        assertNotNull(legacy)
+        assertTrue(legacy!!.usbMounted)
+        assertTrue(!legacy.usbSuspended)
+        assertTrue(legacy.numLock)
+        assertTrue(legacy.capsLock)
+        assertTrue(legacy.scrollLock)
+        assertTrue(legacy.linkEncrypted)
+        assertEquals(HidProtocol.ControllerProfile.GENERIC, legacy.usbProfile)
+        assertTrue(!legacy.supportsProfileSwitching)
+
+        val xboxStatus = HidProtocol.decodeHostStatus(
+            byteArrayOf(HidProtocol.OP_HOST_STATUS, 1, 0, 0x02, 1, HidProtocol.ControllerProfile.XBOX_360.wireCode),
+        )
+        assertNotNull(xboxStatus)
+        assertEquals(HidProtocol.ControllerProfile.XBOX_360, xboxStatus!!.usbProfile)
+        assertTrue(xboxStatus.supportsProfileSwitching)
+
+        val profilePkt = HidProtocol.encodeControllerProfile(HidProtocol.ControllerProfile.DUALSHOCK_4)
+        assertArrayEquals(byteArrayOf(0x0A, 0x02), profilePkt)
+
+        assertNull(HidProtocol.decodeHostStatus(byteArrayOf(0x01, 1, 0, 0, 1)))
+    }
+
+    @Test
+    fun computeIncrementalTextDiff_handlesAppendBackspaceAndAutocorrect() {
+        val appended = HidProtocol.computeIncrementalTextDiff("hel", "hello")
+        assertEquals(0, appended.backspaces)
+        assertEquals("lo", appended.textToType)
+
+        val deleted = HidProtocol.computeIncrementalTextDiff("hello", "he")
+        assertEquals(3, deleted.backspaces)
+        assertEquals("", deleted.textToType)
+
+        val replaced = HidProtocol.computeIncrementalTextDiff("teh", "the ")
+        assertEquals(2, replaced.backspaces)
+        assertEquals("he ", replaced.textToType)
+    }
+}
