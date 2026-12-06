@@ -11,14 +11,26 @@ android {
     applicationId = "com.antigravity.hidbridge"
     minSdk = 26
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = 2
+    versionName = "1.1.0"
+  }
+
+  androidResources {
+    localeFilters += listOf("en")
+  }
+
+  dependenciesInfo {
+    includeInApk = false
+    includeInBundle = false
   }
 
   buildTypes {
     release {
       isMinifyEnabled = true
       isShrinkResources = true
+      vcsInfo {
+        include = false
+      }
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
       signingConfig = signingConfigs.getByName("debug")
     }
@@ -30,7 +42,7 @@ android {
   buildFeatures {
     compose = true
     aidl = false
-    buildConfig = true
+    buildConfig = false
     shaders = false
   }
 
@@ -41,7 +53,16 @@ android {
 
   packaging {
     resources {
-      excludes += "/META-INF/{AL2.0,LGPL2.1}"
+      excludes += listOf(
+        "/META-INF/{AL2.0,LGPL2.1}",
+        "/META-INF/*.version",
+        "/META-INF/androidx/**",
+        "/META-INF/*.kotlin_module",
+        "/META-INF/INDEX.LIST",
+        "/META-INF/DEPENDENCIES",
+        "DebugProbesKt.bin",
+        "kotlin/**/*.kotlin_builtins",
+      )
     }
   }
 }

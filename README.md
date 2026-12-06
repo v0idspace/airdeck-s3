@@ -1,8 +1,14 @@
-# AirDeck S3
+<p align="center">
+  <img src="docs/images/app-icon.png" width="112" alt="AirDeck S3 App Icon" />
+</p>
+
+<h1 align="center">AirDeck S3</h1>
 
 > **Turn a \$4 ESP32-S3 SuperMini + any Android phone into a driverless wireless USB Trackpad, Gyro Air Mouse, Dual Keyboard, Xbox 360 / PS4 Gamepad, and Android TV Remote.**
 
 Plug a tiny ESP32-S3 SuperMini dongle into any PC, laptop, Android TV, Steam Deck, or media box via USB, pair once over encrypted Bluetooth Low Energy (JustWorks, no PIN), and control everything from a native **Material Design 3** Android app. Because the target device only sees a standard wired USB input device, **zero drivers or companion PC/TV software are needed** — it works in BIOS/login screens, streaming boxes, Smart TVs, Linux, macOS, Windows, and Android OTG hosts.
+
+> **Prebuilt Downloads:** Grab the latest minified Android APK (`1.44 MiB`, R8 Full Mode + API 33+ Material You monochrome adaptive icon) and ready-to-flash ESP32-S3 factory firmware bins on the [Releases page](https://github.com/v0idspace/airdeck-s3/releases/latest).
 
 ---
 
@@ -16,7 +22,7 @@ Plug a tiny ESP32-S3 SuperMini dongle into any PC, laptop, Android TV, Steam Dec
 | **Landscape `Keyboard`** | Full 6-row physical hardware layout (`Esc`, `F1–F12`, `Del`, digits, `QWERTY`, sticky `Shift`/`Ctrl`/`Alt`/`Win`/`AltGr`, arrow keys), host `CAPS` / `NUM` / `SCRL` LED sync, macros (`Alt+Tab`, `Win+D`), and a direct **Clipboard / IME Burst** sender. |
 | **Gamepad Deck** | Landscape dual analog thumbsticks with circular deadzones, `L1`/`L2`/`R1`/`R2`, 8-way D-pad, `L3`/`R3`, Select/Home/Start, optional **Gyro Steering** tilt-to-steer, plus a **persistent USB Controller Profile selector** (`Generic HID`, `Xbox 360 XInput`, `PlayStation DualShock 4`) remembered across phone & dongle reboots. |
 | **Remote & Shutter** | Android TV D-pad (`OK`, `Back`, `Home`, `Search`, `Menu`), Media Transport (`Prev`, `Play/Pause`, `Next`, `Vol-`, `Mute`, `Vol+`, `Power/Sleep`), and **Camera Shutter** (via HID Consumer `Volume Up`, optionally triggered by your phone's physical volume rockers). |
-| **Security & Craft** | BLE 5.0 NimBLE **LE Secure Connections + NVS Bonding** (no PIN code prompt), low-latency `WRITE_TYPE_NO_RESPONSE` slot with packet coalescing, **Material You** Dynamic Color + Light/Dark/System theme override, and automatic NVS brightness/profile sync. |
+| **Security & Craft** | BLE 5.0 NimBLE **LE Secure Connections + NVS Bonding** (no PIN code prompt), low-latency `WRITE_TYPE_NO_RESPONSE` slot with packet coalescing, **Material You** Dynamic Color + Light/Dark/System theme override, Android 13+ monochrome adaptive icon, and an ultra-lean `1.44 MiB` R8-minified APK. |
 
 ---
 

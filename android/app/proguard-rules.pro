@@ -1,3 +1,10 @@
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
--keep,includedescriptorclasses class com.antigravity.hidbridge.ui.navigation.** { *; }
--keepclassmembers class * implements androidx.navigation3.runtime.NavKey { *; }
+-keep,allowobfuscation class * implements androidx.navigation3.runtime.NavKey
+-keepclassmembers class * implements androidx.navigation3.runtime.NavKey {
+    *;
+}
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
