@@ -137,4 +137,60 @@ class HidProtocolTest {
         val sideMask = HidProtocol.MOUSE_BACKWARD or HidProtocol.MOUSE_FORWARD
         assertArrayEquals(byteArrayOf(0x02, 0x18), HidProtocol.encodeMouseButtons(sideMask))
     }
+
+    @Test
+    fun encodeKeyTapRepeat_andCapabilityFlag_roundTripCleanly() {
+        val pkt = HidProtocol.encodeKeyTapRepeat(
+            modifiers = HidKeyCodes.MOD_NONE,
+            hidKey = HidKeyCodes.KEY_LEFT,
+            holdMs = 5,
+            count = 300,
+        )
+        assertArrayEquals(
+            byteArrayOf(0x0B, 0x00, HidKeyCodes.KEY_LEFT.toByte(), 0x05, 0x2C, 0x01),
+            pkt,
+        )
+
+        val capable = HidProtocol.decodeHostStatus(
+            byteArrayOf(HidProtocol.OP_HOST_STATUS, 1, 0, 0x00, 1, 0x00, 0x01),
+        )
+        assertNotNull(capable)
+        assertTrue(capable!!.supportsTapRepeat)
+    }
+
+    @Test
+    fun computeCursorAwareDiff_handlesMiddleLineEditsWithoutWipingTrailingText() {
+        var state = HidProtocol.PhoneTextBufferState(syncedText = "hello wrold today", pcCursor = 17)
+
+        // Gboard replaces "ro" inside "wrold" -> "or" without touching "ld today"
+        val step1 = HidProtocol.computeCursorAwareDiff(state, "hello world today")
+        assertEquals(-8, step1.cursorMoves)
+        assertEquals(2, step1.backspaces)
+        assertEquals("or", step1.textToType)
+        state = step1.nextState
+        assertEquals(9, state.pcCursor)
+
+        // Continue typing right at the same middle position ("wor|ld today" -> "worx|ld today"): zero arrows!
+        val step2 = HidProtocol.computeCursorAwareDiff(state, "hello worxld today")
+        assertEquals(0, step2.cursorMoves)
+        assertEquals(0, step2.backspaces)
+        assertEquals("x", step2.textToType)
+        state = step2.nextState
+        assertEquals(10, state.pcCursor)
+
+        // Move forward to end word and backspace 'y' ("today" -> "toda")
+        val step3 = HidProtocol.computeCursorAwareDiff(state, "hello worxld toda")
+        assertEquals(8, step3.cursorMoves)
+        assertEquals(1, step3.backspaces)
+        assertEquals("", step3.textToType)
+        assertEquals(17, step3.nextState.pcCursor)
+
+        // Unmapped emoji does not generate bogus host arrow steps
+        val emojiState = HidProtocol.PhoneTextBufferState(syncedText = "hi 😀 end", pcCursor = 9)
+        val stepEmoji = HidProtocol.computeCursorAwareDiff(emojiState, "hi! 😀 end")
+        // 'hi' -> 'hi!' inserts '!' before " 😀 end" (6 chars, emoji counts 0 host steps, leaving space + end = 5)
+        assertEquals(-5, stepEmoji.cursorMoves)
+        assertEquals(0, stepEmoji.backspaces)
+        assertEquals("!", stepEmoji.textToType)
+    }
 }

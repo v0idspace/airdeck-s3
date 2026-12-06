@@ -20,7 +20,10 @@ object HidProtocol {
     const val OP_PANIC_RELEASE: Byte = 0x08
     const val OP_CONFIG: Byte = 0x09
     const val OP_SET_CONTROLLER_PROFILE: Byte = 0x0A
+    const val OP_KB_TAP_REPEAT: Byte = 0x0B
     const val OP_HOST_STATUS: Byte = 0x80.toByte()
+
+    const val HOST_CAP_KB_REPEAT_TAP: Int = 0x01
 
     enum class ControllerProfile(
         val wireCode: Byte,
@@ -76,11 +79,24 @@ object HidProtocol {
         val usbProfile: ControllerProfile = ControllerProfile.GENERIC,
         val receivedFromDongle: Boolean = false,
         val supportsProfileSwitching: Boolean = false,
+        val supportsTapRepeat: Boolean = false,
     )
 
     data class IncrementalTextDiff(
         val backspaces: Int,
         val textToType: String,
+    )
+
+    data class PhoneTextBufferState(
+        val syncedText: String = "",
+        val pcCursor: Int = 0,
+    )
+
+    data class CursorTextDiff(
+        val cursorMoves: Int,
+        val backspaces: Int,
+        val textToType: String,
+        val nextState: PhoneTextBufferState,
     )
 
     fun computeIncrementalTextDiff(previousText: String, newText: String): IncrementalTextDiff {
@@ -93,6 +109,85 @@ object HidProtocol {
         val backspaces = (previousText.length - lcp).coerceAtLeast(0)
         val insertion = if (lcp < newText.length) newText.substring(lcp) else ""
         return IncrementalTextDiff(backspaces = backspaces, textToType = insertion)
+    }
+
+    /**
+     * Counts the number of visible/navigable characters emitted on the USB host for [slice],
+     * mirroring firmware `mapUtf8CharToAscii` so cursor steps match host positions cleanly.
+     */
+    fun countHostCursorSteps(slice: CharSequence): Int {
+        var steps = 0
+        var i = 0
+        while (i < slice.length) {
+            val ch = slice[i]
+            if (Character.isHighSurrogate(ch) && i + 1 < slice.length && Character.isLowSurrogate(slice[i + 1])) {
+                i += 2
+                continue
+            }
+            when {
+                ch == '\r' -> Unit
+                ch == '\n' || ch in ' '..'~' -> steps++
+                ch == '\u2018' || ch == '\u2019' || ch == '\u201C' || ch == '\u201D' ||
+                    ch == '\u2013' || ch == '\u2014' || ch == '\u00A0' -> steps++
+            }
+            i++
+        }
+        return steps
+    }
+
+    /**
+     * Computes surgical mid-line cursor movement + minimal backspaces + insertion so editing
+     * in the middle of a line does not erase and re-type the entire trailing suffix.
+     */
+    fun computeCursorAwareDiff(state: PhoneTextBufferState, newText: String): CursorTextDiff {
+        val oldText = state.syncedText
+        val safeCursor = state.pcCursor.coerceIn(0, oldText.length)
+        if (oldText == newText) {
+            return CursorTextDiff(
+                cursorMoves = 0,
+                backspaces = 0,
+                textToType = "",
+                nextState = state.copy(pcCursor = safeCursor),
+            )
+        }
+
+        val maxCommon = minOf(oldText.length, newText.length)
+        var lcp = 0
+        while (lcp < maxCommon && oldText[lcp] == newText[lcp]) {
+            lcp++
+        }
+        if (lcp > 0 && lcp < oldText.length && Character.isLowSurrogate(oldText[lcp])) {
+            lcp--
+        }
+
+        val maxSuffix = minOf(oldText.length - lcp, newText.length - lcp)
+        var lcs = 0
+        while (lcs < maxSuffix &&
+            oldText[oldText.length - 1 - lcs] == newText[newText.length - 1 - lcs]
+        ) {
+            lcs++
+        }
+        if (lcs > 0 && lcs < oldText.length && Character.isHighSurrogate(oldText[oldText.length - lcs])) {
+            lcs--
+        }
+
+        val oldEditEnd = oldText.length - lcs
+        val newEditEnd = newText.length - lcs
+        val deletedSlice = oldText.substring(lcp, oldEditEnd)
+        val insertedSlice = newText.substring(lcp, newEditEnd)
+
+        val spanStart = minOf(safeCursor, oldEditEnd)
+        val spanEnd = maxOf(safeCursor, oldEditEnd)
+        val moveSteps = countHostCursorSteps(oldText.substring(spanStart, spanEnd))
+        val cursorMoves = if (oldEditEnd < safeCursor) -moveSteps else moveSteps
+        val backspaces = countHostCursorSteps(deletedSlice)
+
+        return CursorTextDiff(
+            cursorMoves = cursorMoves,
+            backspaces = backspaces,
+            textToType = insertedSlice,
+            nextState = PhoneTextBufferState(syncedText = newText, pcCursor = newEditEnd),
+        )
     }
 
     fun encodeMouseMove(
@@ -155,6 +250,23 @@ object HidProtocol {
         (hidKey and 0xFF).toByte(),
         holdMs.coerceIn(4, 80).toByte(),
     )
+
+    fun encodeKeyTapRepeat(
+        modifiers: Int,
+        hidKey: Int,
+        holdMs: Int = 5,
+        count: Int = 1,
+    ): ByteArray {
+        val clamped = count.coerceIn(1, 0xFFFF)
+        return byteArrayOf(
+            OP_KB_TAP_REPEAT,
+            (modifiers and 0xFF).toByte(),
+            (hidKey and 0xFF).toByte(),
+            holdMs.coerceIn(4, 80).toByte(),
+            (clamped and 0xFF).toByte(),
+            ((clamped ushr 8) and 0xFF).toByte(),
+        )
+    }
 
     fun encodeTextBurstChunks(delayMs: Int, text: String): List<ByteArray> {
         if (text.isEmpty()) return emptyList()
@@ -227,6 +339,7 @@ object HidProtocol {
         } else {
             ControllerProfile.GENERIC
         }
+        val caps = if (bytes.size >= 7) (bytes[6].toInt() and 0xFF) else 0
         return HostStatus(
             usbMounted = bytes[1].toInt() != 0,
             usbSuspended = bytes[2].toInt() != 0,
@@ -237,6 +350,7 @@ object HidProtocol {
             usbProfile = profile,
             receivedFromDongle = true,
             supportsProfileSwitching = hasProfile,
+            supportsTapRepeat = (caps and HOST_CAP_KB_REPEAT_TAP) != 0,
         )
     }
 }

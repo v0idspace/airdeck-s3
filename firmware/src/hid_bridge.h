@@ -25,9 +25,17 @@ struct HidQueueItem {
   uint8_t data[12];
 };
 
-struct TextBurstItem {
-  uint8_t delayMs;
-  uint8_t len;
+enum KbQueueItemKind : uint8_t {
+  KB_ITEM_TAP = 0,
+  KB_ITEM_TEXT = 1,
+};
+
+struct KbQueueItem {
+  KbQueueItemKind kind;
+  uint8_t paramA;      // modifiers (tap) or delayMs (text)
+  uint8_t hidKey;      // hidKey (tap)
+  uint8_t holdMs;      // holdMs (tap)
+  uint16_t countOrLen; // remaining repeat taps or text byte length
   char text[kMaxTextBurstBytes];
 };
 
@@ -41,6 +49,7 @@ class HidBridge {
   void process(uint32_t nowMs);
 
   bool enqueuePacket(const uint8_t* data, size_t len, bool highPriority = false);
+  bool enqueueKeyTap(uint8_t modifiers, uint8_t hidKey, uint8_t holdMs, uint16_t repeatCount = 1);
   bool enqueueTextBurst(uint8_t delayMs, const uint8_t* utf8, size_t len);
   void enqueuePanicRelease();
 
@@ -55,7 +64,7 @@ class HidBridge {
 
   void drainCommandQueue(uint32_t nowMs);
   void flushPendingMouse(int32_t dx, int32_t dy, int32_t wheel, int32_t pan);
-  void processTextQueue(uint32_t nowMs);
+  void processKeyboardQueue(uint32_t nowMs);
   void executeReleaseAll();
   void notifyStatusChanged();
 
@@ -68,7 +77,7 @@ class HidBridge {
   UsbControllerProfile _profile = USB_PROFILE_GENERIC;
 
   QueueHandle_t _cmdQueue = nullptr;
-  QueueHandle_t _textQueue = nullptr;
+  QueueHandle_t _kbQueue = nullptr;
 
   volatile bool _usbMounted = false;
   volatile bool _usbSuspended = false;
@@ -79,11 +88,12 @@ class HidBridge {
   uint8_t _mouseButtons = 0;
   uint16_t _heldConsumerUsage = 0;
 
-  // Non-blocking text typing state machine
-  TextBurstItem _activeText{};
-  uint16_t _activeTextPos = 0;
-  bool _hasActiveText = false;
-  uint32_t _nextCharAtMs = 0;
+  // Non-blocking ordered keyboard state machine (single taps, repeats, and text bursts stay strictly FIFO)
+  KbQueueItem _activeKb{};
+  uint16_t _activeKbPos = 0;
+  bool _hasActiveKb = false;
+  bool _kbTapPressed = false;
+  uint32_t _nextKbActionAtMs = 0;
 
   StatusChangedCallback _onStatusChanged;
 };

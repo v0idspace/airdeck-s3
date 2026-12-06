@@ -53,7 +53,6 @@ private fun TrackpadPreview() {
                 onResetAccumulator = {},
                 onSetSensitivity = {},
                 onSetScrollSpeed = {},
-                onSetNaturalScroll = {},
                 onSetInvertEdgeScroll = {},
                 onSetTapToClick = {},
                 onSetAirMouseEnabled = {},
@@ -86,7 +85,6 @@ private fun AirMousePreview() {
                 onResetAccumulator = {},
                 onSetSensitivity = {},
                 onSetScrollSpeed = {},
-                onSetNaturalScroll = {},
                 onSetInvertEdgeScroll = {},
                 onSetTapToClick = {},
                 onSetAirMouseEnabled = {},
@@ -122,7 +120,8 @@ private fun PhoneKeyboardPreview() {
         Surface(color = MaterialTheme.colorScheme.background) {
             PhoneKeyboardScreen(
                 uiState = sampleState,
-                onIncrementalDiff = { _, _ -> },
+                onSyncText = {},
+                onResetTextSync = { _, _ -> },
                 onSendComboTap = { _, _ -> },
                 onSendTextBurst = {},
                 onOpenLandscapeKeyboard = {},

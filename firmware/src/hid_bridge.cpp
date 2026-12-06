@@ -8,7 +8,7 @@ namespace hidbridge {
 
 namespace {
 constexpr size_t kCmdQueueDepth = 96;
-constexpr size_t kTextQueueDepth = 16;
+constexpr size_t kKbQueueDepth = 48;
 
 int8_t clampInt8(int32_t v) {
   if (v > 127) return 127;
@@ -52,7 +52,7 @@ void HidBridge::begin(UsbControllerProfile profile, StatusChangedCallback onStat
   _profile = profile;
   _onStatusChanged = std::move(onStatusChanged);
   _cmdQueue = xQueueCreate(kCmdQueueDepth, sizeof(HidQueueItem));
-  _textQueue = xQueueCreate(kTextQueueDepth, sizeof(TextBurstItem));
+  _kbQueue = xQueueCreate(kKbQueueDepth, sizeof(KbQueueItem));
 
   _mouse = new USBHIDMouse();
   if (_profile == USB_PROFILE_GENERIC) {
@@ -142,19 +142,33 @@ bool HidBridge::enqueuePacket(const uint8_t* data, size_t len, bool highPriority
   return xQueueSend(_cmdQueue, &item, 0) == pdTRUE;
 }
 
+bool HidBridge::enqueueKeyTap(uint8_t modifiers, uint8_t hidKey, uint8_t holdMs, uint16_t repeatCount) {
+  if (!_kbQueue || hidKey == 0 || repeatCount == 0) {
+    return false;
+  }
+  KbQueueItem item{};
+  item.kind = KB_ITEM_TAP;
+  item.paramA = modifiers;
+  item.hidKey = hidKey;
+  item.holdMs = holdMs < 4 ? 4 : (holdMs > 80 ? 80 : holdMs);
+  item.countOrLen = repeatCount;
+  return xQueueSend(_kbQueue, &item, 0) == pdTRUE;
+}
+
 bool HidBridge::enqueueTextBurst(uint8_t delayMs, const uint8_t* utf8, size_t len) {
-  if (!_textQueue || !utf8 || len == 0) {
+  if (!_kbQueue || !utf8 || len == 0) {
     return false;
   }
   size_t offset = 0;
   bool allQueued = true;
   while (offset < len) {
-    TextBurstItem item{};
-    item.delayMs = delayMs < 2 ? 2 : (delayMs > 50 ? 50 : delayMs);
+    KbQueueItem item{};
+    item.kind = KB_ITEM_TEXT;
+    item.paramA = delayMs < 2 ? 2 : (delayMs > 50 ? 50 : delayMs);
     size_t chunk = std::min(len - offset, kMaxTextBurstBytes);
-    item.len = static_cast<uint8_t>(chunk);
+    item.countOrLen = static_cast<uint16_t>(chunk);
     memcpy(item.text, utf8 + offset, chunk);
-    if (xQueueSend(_textQueue, &item, 0) != pdTRUE) {
+    if (xQueueSend(_kbQueue, &item, 0) != pdTRUE) {
       allQueued = false;
       break;
     }
@@ -183,7 +197,7 @@ void HidBridge::process(uint32_t nowMs) {
   }
 
   drainCommandQueue(nowMs);
-  processTextQueue(nowMs);
+  processKeyboardQueue(nowMs);
 
   if (_statusDirty) {
     _statusDirty = false;
@@ -286,18 +300,9 @@ void HidBridge::drainCommandQueue(uint32_t nowMs) {
 
       case OP_KB_TAP: {
         if (item.len != sizeof(KeyboardTapPacket)) break;
-        flushAcc();
-        if (!_usbMounted || _usbSuspended || !_keyboard) break;
         KeyboardTapPacket pkt{};
         memcpy(&pkt, item.data, sizeof(pkt));
-        KeyReport rep{};
-        rep.modifiers = pkt.modifiers;
-        rep.keys[0] = pkt.hidKey;
-        _keyboard->sendReport(&rep);
-        uint8_t hold = pkt.holdMs < 4 ? 4 : (pkt.holdMs > 80 ? 80 : pkt.holdMs);
-        vTaskDelay(pdMS_TO_TICKS(hold));
-        KeyReport clear{};
-        _keyboard->sendReport(&clear);
+        enqueueKeyTap(pkt.modifiers, pkt.hidKey, pkt.holdMs, 1);
         break;
       }
 
@@ -352,50 +357,83 @@ void HidBridge::drainCommandQueue(uint32_t nowMs) {
   flushAcc();
 }
 
-void HidBridge::processTextQueue(uint32_t nowMs) {
-  if (!_hasActiveText) {
-    if (_textQueue && xQueueReceive(_textQueue, &_activeText, 0) == pdTRUE) {
-      _activeTextPos = 0;
-      _hasActiveText = true;
-      _nextCharAtMs = nowMs;
+void HidBridge::processKeyboardQueue(uint32_t nowMs) {
+  if (!_hasActiveKb) {
+    if (_kbQueue && xQueueReceive(_kbQueue, &_activeKb, 0) == pdTRUE) {
+      _activeKbPos = 0;
+      _kbTapPressed = false;
+      _hasActiveKb = true;
+      if (static_cast<int32_t>(nowMs - _nextKbActionAtMs) < 0) {
+        return;
+      }
+      _nextKbActionAtMs = nowMs;
     } else {
       return;
     }
   }
 
-  if (static_cast<int32_t>(nowMs - _nextCharAtMs) < 0) {
+  if (static_cast<int32_t>(nowMs - _nextKbActionAtMs) < 0) {
     return;
   }
 
-  if (!_usbMounted || _usbSuspended) {
-    _hasActiveText = false;
+  if (!_usbMounted || _usbSuspended || !_keyboard) {
+    _hasActiveKb = false;
+    _kbTapPressed = false;
     return;
   }
 
-  if (_activeTextPos < _activeText.len) {
+  if (_activeKb.kind == KB_ITEM_TAP) {
+    if (!_kbTapPressed) {
+      if (_activeKb.countOrLen == 0) {
+        _hasActiveKb = false;
+        return;
+      }
+      KeyReport rep{};
+      rep.modifiers = _activeKb.paramA;
+      rep.keys[0] = _activeKb.hidKey;
+      _keyboard->sendReport(&rep);
+      _kbTapPressed = true;
+      _nextKbActionAtMs = nowMs + _activeKb.holdMs;
+    } else {
+      KeyReport clear{};
+      _keyboard->sendReport(&clear);
+      _kbTapPressed = false;
+      if (_activeKb.countOrLen > 0) {
+        _activeKb.countOrLen--;
+      }
+      _nextKbActionAtMs = nowMs + 4;
+      if (_activeKb.countOrLen == 0) {
+        _hasActiveKb = false;
+      }
+    }
+    return;
+  }
+
+  if (_activeKbPos < _activeKb.countOrLen) {
     size_t consumed = 1;
     char ch = mapUtf8CharToAscii(
-      _activeText.text + _activeTextPos,
-      _activeText.len - _activeTextPos,
+      _activeKb.text + _activeKbPos,
+      _activeKb.countOrLen - _activeKbPos,
       consumed
     );
-    _activeTextPos += static_cast<uint16_t>(consumed);
+    _activeKbPos += static_cast<uint16_t>(consumed);
 
-    if (ch != 0 && ch != '\r' && _keyboard) {
+    if (ch != 0 && ch != '\r') {
       _keyboard->write(static_cast<uint8_t>(ch));
     }
-    _nextCharAtMs = nowMs + _activeText.delayMs;
+    _nextKbActionAtMs = nowMs + _activeKb.paramA;
   }
 
-  if (_activeTextPos >= _activeText.len) {
-    _hasActiveText = false;
+  if (_activeKbPos >= _activeKb.countOrLen) {
+    _hasActiveKb = false;
   }
 }
 
 void HidBridge::executeReleaseAll() {
-  _hasActiveText = false;
-  if (_textQueue) {
-    xQueueReset(_textQueue);
+  _hasActiveKb = false;
+  _kbTapPressed = false;
+  if (_kbQueue) {
+    xQueueReset(_kbQueue);
   }
   _mouseButtons = 0;
   _heldConsumerUsage = 0;

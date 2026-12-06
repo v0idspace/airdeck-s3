@@ -209,7 +209,6 @@ fun BridgeNavScaffold(
                                     onResetAccumulator = viewModel::resetTrackpadAccumulator,
                                     onSetSensitivity = viewModel::setTrackpadSensitivity,
                                     onSetScrollSpeed = viewModel::setScrollSpeed,
-                                    onSetNaturalScroll = viewModel::setNaturalScroll,
                                     onSetInvertEdgeScroll = viewModel::setInvertEdgeScroll,
                                     onSetTapToClick = viewModel::setTapToClick,
                                     onSetAirMouseEnabled = viewModel::setAirMouseEnabled,
@@ -221,9 +220,10 @@ fun BridgeNavScaffold(
                             entry<PhoneKbRoute> {
                                 PhoneKeyboardScreen(
                                     uiState = uiState,
-                                    onIncrementalDiff = viewModel::forwardPhoneKeyboardDiff,
-                                    onSendComboTap = viewModel::sendKeyComboTap,
-                                    onSendTextBurst = viewModel::sendTextBurst,
+                                    onSyncText = viewModel::syncPhoneKeyboardText,
+                                    onResetTextSync = viewModel::resetPhoneKeyboardSync,
+                                    onSendComboTap = viewModel::sendPhoneComboTap,
+                                    onSendTextBurst = viewModel::sendPhoneTextBurst,
                                     onOpenLandscapeKeyboard = { navigateTo(BridgeDestination.KEYBOARD) },
                                 )
                             }

@@ -21,6 +21,7 @@ import com.antigravity.hidbridge.data.SettingsRepository
 import com.antigravity.hidbridge.data.UserSettings
 import com.antigravity.hidbridge.ui.theme.ThemeMode
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -100,6 +101,15 @@ class BridgeViewModel(
     private val profileSwitchPending = MutableStateFlow(false)
     private var reconnectJob: Job? = null
     private var syncedProfileOnSession = false
+
+    private sealed interface PhoneKbCommand {
+        data class CursorEdit(val diff: HidProtocol.CursorTextDiff) : PhoneKbCommand
+        data class ComboTap(val modifiers: Int, val hidKeyCode: Int, val holdMs: Int = 20) : PhoneKbCommand
+        data class TextBurst(val text: String) : PhoneKbCommand
+    }
+
+    private var phoneTextSyncState = HidProtocol.PhoneTextBufferState()
+    private val phoneKbChannel = Channel<PhoneKbCommand>(capacity = Channel.UNLIMITED)
 
     // Active physical/touch keys held on the Compose Landscape Keyboard
     private val activeKeyCodes = linkedSetOf<Int>()
@@ -240,6 +250,81 @@ class BridgeViewModel(
                     }
                 }
         }
+        viewModelScope.launch {
+            var legacyTextBusyUntilMs = 0L
+            for (cmd in phoneKbChannel) {
+                if (bleClient.snapshot.value.linkState !is BleLinkState.Ready) continue
+                val caps = bleClient.snapshot.value.hostStatus
+                val typingDelayMs = uiState.value.settings.typingDelayMs
+
+                suspend fun waitForLegacyTextDrain() {
+                    if (!caps.supportsTapRepeat) {
+                        val remaining = legacyTextBusyUntilMs - System.currentTimeMillis()
+                        if (remaining > 0L) delay(remaining)
+                    }
+                }
+
+                suspend fun sendKeyRepeats(modifiers: Int, hidKey: Int, holdMs: Int, count: Int) {
+                    if (count <= 0) return
+                    waitForLegacyTextDrain()
+                    if (caps.supportsTapRepeat) {
+                        var left = count
+                        while (left > 0) {
+                            val batch = minOf(left, 65535)
+                            bleClient.sendReliable(
+                                HidProtocol.encodeKeyTapRepeat(modifiers, hidKey, holdMs = holdMs, count = batch),
+                            )
+                            left -= batch
+                        }
+                    } else {
+                        repeat(count) { idx ->
+                            bleClient.sendReliable(HidProtocol.encodeKeyTap(modifiers, hidKey, holdMs = holdMs))
+                            if ((idx and 0x07) == 0x07) {
+                                delay(8L)
+                            }
+                        }
+                    }
+                }
+
+                suspend fun dispatchBurst(text: String) {
+                    if (text.isEmpty()) return
+                    waitForLegacyTextDrain()
+                    HidProtocol.encodeTextBurstChunks(typingDelayMs, text).forEach { chunk ->
+                        bleClient.sendReliable(chunk)
+                    }
+                    if (!caps.supportsTapRepeat) {
+                        val steps = HidProtocol.countHostCursorSteps(text).coerceAtLeast(1)
+                        val now = System.currentTimeMillis()
+                        val estMs = steps * (typingDelayMs.toLong() + 3L) + 18L
+                        legacyTextBusyUntilMs = maxOf(now, legacyTextBusyUntilMs) + estMs
+                    }
+                }
+
+                when (cmd) {
+                    is PhoneKbCommand.CursorEdit -> {
+                        val diff = cmd.diff
+                        if (diff.cursorMoves < 0) {
+                            sendKeyRepeats(0, HidKeyCodes.KEY_LEFT, holdMs = 5, count = -diff.cursorMoves)
+                        } else if (diff.cursorMoves > 0) {
+                            sendKeyRepeats(0, HidKeyCodes.KEY_RIGHT, holdMs = 5, count = diff.cursorMoves)
+                        }
+                        if (diff.backspaces > 0) {
+                            sendKeyRepeats(0, HidKeyCodes.KEY_BACKSPACE, holdMs = 6, count = diff.backspaces)
+                        }
+                        if (diff.textToType.isNotEmpty()) {
+                            dispatchBurst(diff.textToType)
+                        }
+                    }
+                    is PhoneKbCommand.ComboTap -> {
+                        waitForLegacyTextDrain()
+                        bleClient.sendReliable(HidProtocol.encodeKeyTap(cmd.modifiers, cmd.hidKeyCode, cmd.holdMs))
+                    }
+                    is PhoneKbCommand.TextBurst -> {
+                        dispatchBurst(cmd.text)
+                    }
+                }
+            }
+        }
     }
 
     fun refreshBluetoothState() = bleClient.refreshCapabilities()
@@ -253,6 +338,9 @@ class BridgeViewModel(
     }
 
     fun sendPanicRelease() {
+        while (phoneKbChannel.tryReceive().isSuccess) {
+            // Drain buffered Phone KB commands when emergency unstick is triggered
+        }
         trackpadAccumulator.reset()
         airMouseAccumulator.reset()
         lastAirMouseTsNs = 0L
@@ -455,24 +543,29 @@ class BridgeViewModel(
 
     // ---- Portrait Phone Soft-Keyboard Live Forwarding ----
 
-    fun forwardPhoneKeyboardDiff(previousText: String, newText: String) {
-        val diff = HidProtocol.computeIncrementalTextDiff(previousText, newText)
-        if (diff.backspaces in 1..48) {
-            repeat(diff.backspaces) {
-                bleClient.sendReliable(HidProtocol.encodeKeyTap(0, HidKeyCodes.KEY_BACKSPACE, holdMs = 8))
-            }
-        }
-        if (diff.textToType.isNotEmpty()) {
-            sendTextBurst(diff.textToType)
+    fun syncPhoneKeyboardText(newText: String) {
+        val diff = HidProtocol.computeCursorAwareDiff(phoneTextSyncState, newText)
+        phoneTextSyncState = diff.nextState
+        if (diff.cursorMoves != 0 || diff.backspaces > 0 || diff.textToType.isNotEmpty()) {
+            phoneKbChannel.trySend(PhoneKbCommand.CursorEdit(diff))
         }
     }
 
-    fun sendPhoneBackspaceTap() {
-        sendKeyComboTap(0, HidKeyCodes.KEY_BACKSPACE)
+    fun resetPhoneKeyboardSync(syncedText: String = "", pcCursor: Int = syncedText.length) {
+        phoneTextSyncState = HidProtocol.PhoneTextBufferState(
+            syncedText = syncedText,
+            pcCursor = pcCursor.coerceIn(0, syncedText.length),
+        )
     }
 
-    fun sendPhoneEnterTap() {
-        sendKeyComboTap(0, HidKeyCodes.KEY_ENTER)
+    fun sendPhoneComboTap(modifiers: Int, hidKeyCode: Int) {
+        phoneKbChannel.trySend(PhoneKbCommand.ComboTap(modifiers, hidKeyCode))
+    }
+
+    fun sendPhoneTextBurst(text: String) {
+        if (text.isNotEmpty()) {
+            phoneKbChannel.trySend(PhoneKbCommand.TextBurst(text))
+        }
     }
 
     private fun dispatchKeyboardReport() {

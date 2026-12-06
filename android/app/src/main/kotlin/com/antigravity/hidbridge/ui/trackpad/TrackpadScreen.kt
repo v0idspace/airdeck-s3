@@ -43,7 +43,6 @@ import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.ScreenRotation
-import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ButtonDefaults
@@ -108,7 +107,6 @@ fun TrackpadScreen(
     onResetAccumulator: () -> Unit,
     onSetSensitivity: (Float) -> Unit,
     onSetScrollSpeed: (Float) -> Unit,
-    onSetNaturalScroll: (Boolean) -> Unit,
     onSetInvertEdgeScroll: (Boolean) -> Unit,
     onSetTapToClick: (Boolean) -> Unit,
     onSetAirMouseEnabled: (Boolean) -> Unit,
@@ -179,18 +177,6 @@ fun TrackpadScreen(
                     leadingIcon = {
                         Icon(
                             imageVector = if (uiState.trackpad.dragLockEnabled) Icons.Filled.Lock else Icons.Filled.LockOpen,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                    },
-                )
-                FilterChip(
-                    selected = uiState.settings.naturalScroll,
-                    onClick = { onSetNaturalScroll(!uiState.settings.naturalScroll) },
-                    label = { Text("Natural Scroll", maxLines = 1) },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Filled.SwapVert,
                             contentDescription = null,
                             modifier = Modifier.size(16.dp),
                         )

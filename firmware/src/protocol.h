@@ -23,8 +23,11 @@ enum Opcode : uint8_t {
   OP_PANIC_RELEASE = 0x08,
   OP_CONFIG = 0x09,
   OP_SET_CONTROLLER_PROFILE = 0x0A,
+  OP_KB_TAP_REPEAT = 0x0B,
   OP_HOST_STATUS = 0x80,
 };
+
+constexpr uint8_t kHostCapKbRepeatTap = 0x01;
 
 enum UsbControllerProfile : uint8_t {
   USB_PROFILE_GENERIC = 0,
@@ -69,6 +72,15 @@ struct __attribute__((packed)) KeyboardTapPacket {
 };
 static_assert(sizeof(KeyboardTapPacket) == 4, "KeyboardTapPacket size mismatch");
 
+struct __attribute__((packed)) KeyboardTapRepeatPacket {
+  uint8_t op;
+  uint8_t modifiers;
+  uint8_t hidKey;
+  uint8_t holdMs;
+  uint16_t count;
+};
+static_assert(sizeof(KeyboardTapRepeatPacket) == 6, "KeyboardTapRepeatPacket size mismatch");
+
 struct __attribute__((packed)) GamepadStatePacket {
   uint8_t op;
   int8_t lx;
@@ -109,8 +121,9 @@ struct __attribute__((packed)) HostStatusPacket {
   uint8_t kbLeds;
   uint8_t linkEncrypted;
   uint8_t usbProfile;
+  uint8_t capabilities;
 };
-static_assert(sizeof(HostStatusPacket) == 6, "HostStatusPacket size mismatch");
+static_assert(sizeof(HostStatusPacket) == 7, "HostStatusPacket size mismatch");
 
 constexpr size_t kMaxTextBurstBytes = 200;
 

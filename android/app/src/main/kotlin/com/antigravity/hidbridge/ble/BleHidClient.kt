@@ -102,7 +102,7 @@ class BleHidClient(private val context: Context) {
 
     // Latest-wins slot (with additive mouse delta coalescing) + FIFO queues for clicks & reliable commands.
     private val writeMutex = Mutex()
-    private val reliableQueue = Channel<ByteArray>(capacity = 64)
+    private val reliableQueue = Channel<ByteArray>(capacity = 512)
     private val discreteFastQueue = Channel<ByteArray>(capacity = 32)
     private var pendingFastPayload: ByteArray? = null
     private var writeInFlight = false

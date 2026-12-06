@@ -62,7 +62,8 @@ import com.antigravity.hidbridge.ui.BridgeUiState
 @Composable
 fun PhoneKeyboardScreen(
     uiState: BridgeUiState,
-    onIncrementalDiff: (previousText: String, newText: String) -> Unit,
+    onSyncText: (newText: String) -> Unit,
+    onResetTextSync: (syncedText: String, pcCursor: Int) -> Unit,
     onSendComboTap: (modifiers: Int, keyCode: Int) -> Unit,
     onSendTextBurst: (String) -> Unit,
     onOpenLandscapeKeyboard: () -> Unit,
@@ -78,7 +79,6 @@ fun PhoneKeyboardScreen(
     var fieldValue by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(""))
     }
-    var lastSyncedText by rememberSaveable { mutableStateOf("") }
 
     fun bump() {
         if (uiState.settings.hapticsEnabled) {
@@ -111,7 +111,7 @@ fun PhoneKeyboardScreen(
                 onClick = {
                     liveForward = !liveForward
                     if (liveForward) {
-                        lastSyncedText = fieldValue.text
+                        onResetTextSync(fieldValue.text, fieldValue.selection.end)
                     }
                 },
                 label = { Text(if (liveForward) "Live Typing ON" else "Draft Only") },
@@ -146,10 +146,19 @@ fun PhoneKeyboardScreen(
                         ?.toString()
                         .orEmpty()
                     if (clipText.isNotEmpty()) {
-                        onSendTextBurst(clipText)
-                        val updated = fieldValue.text + clipText
-                        fieldValue = TextFieldValue(updated, TextRange(updated.length))
-                        lastSyncedText = updated
+                        val selMin = fieldValue.selection.min.coerceIn(0, fieldValue.text.length)
+                        val selMax = fieldValue.selection.max.coerceIn(0, fieldValue.text.length)
+                        val updated = buildString {
+                            append(fieldValue.text, 0, selMin)
+                            append(clipText)
+                            append(fieldValue.text, selMax, fieldValue.text.length)
+                        }
+                        fieldValue = TextFieldValue(updated, TextRange(selMin + clipText.length))
+                        if (liveForward) {
+                            onSyncText(updated)
+                        } else {
+                            onSendTextBurst(clipText)
+                        }
                     }
                 },
                 label = { Text("Paste Clip") },
@@ -180,11 +189,19 @@ fun PhoneKeyboardScreen(
             AssistChip(
                 onClick = {
                     bump()
-                    onSendComboTap(0, HidKeyCodes.KEY_BACKSPACE)
-                    if (fieldValue.text.isNotEmpty()) {
-                        val trimmed = fieldValue.text.dropLast(1)
-                        fieldValue = TextFieldValue(trimmed, TextRange(trimmed.length))
-                        lastSyncedText = trimmed
+                    val selMin = fieldValue.selection.min.coerceIn(0, fieldValue.text.length)
+                    val selMax = fieldValue.selection.max.coerceIn(0, fieldValue.text.length)
+                    if (liveForward && (selMin != selMax || selMin > 0)) {
+                        val delStart = if (selMin != selMax) {
+                            selMin
+                        } else {
+                            Character.offsetByCodePoints(fieldValue.text, selMin, -1)
+                        }
+                        val updated = fieldValue.text.removeRange(delStart, selMax)
+                        fieldValue = TextFieldValue(updated, TextRange(delStart))
+                        onSyncText(updated)
+                    } else {
+                        onSendComboTap(0, HidKeyCodes.KEY_BACKSPACE)
                     }
                 },
                 label = { Text("Bksp") },
@@ -220,8 +237,7 @@ fun PhoneKeyboardScreen(
                 val prevText = fieldValue.text
                 fieldValue = updated
                 if (liveForward && updated.text != prevText) {
-                    onIncrementalDiff(lastSyncedText, updated.text)
-                    lastSyncedText = updated.text
+                    onSyncText(updated.text)
                 }
             },
             label = {
@@ -295,7 +311,7 @@ fun PhoneKeyboardScreen(
                 OutlinedButton(
                     onClick = {
                         fieldValue = TextFieldValue("")
-                        lastSyncedText = ""
+                        onResetTextSync("", 0)
                     },
                     enabled = fieldValue.text.isNotEmpty(),
                 ) {
@@ -323,7 +339,9 @@ fun PhoneKeyboardScreen(
                                 onSendTextBurst(fieldValue.text)
                                 if (!liveForward) {
                                     fieldValue = TextFieldValue("")
-                                    lastSyncedText = ""
+                                    onResetTextSync("", 0)
+                                } else {
+                                    onResetTextSync(fieldValue.text, fieldValue.text.length)
                                 }
                             }
                         },

@@ -176,6 +176,23 @@ void BleHidServer::handleReliableCmdWrite(const uint8_t* data, size_t len) {
 
   switch (op) {
     case OP_KB_TAP:
+      if (len == sizeof(KeyboardTapPacket)) {
+        KeyboardTapPacket pkt{};
+        memcpy(&pkt, data, sizeof(pkt));
+        _hid->enqueueKeyTap(pkt.modifiers, pkt.hidKey, pkt.holdMs, 1);
+        if (_hw) _hw->pulseActivity();
+      }
+      break;
+
+    case OP_KB_TAP_REPEAT:
+      if (len == sizeof(KeyboardTapRepeatPacket)) {
+        KeyboardTapRepeatPacket pkt{};
+        memcpy(&pkt, data, sizeof(pkt));
+        _hid->enqueueKeyTap(pkt.modifiers, pkt.hidKey, pkt.holdMs, pkt.count);
+        if (_hw) _hw->pulseActivity();
+      }
+      break;
+
     case OP_CONSUMER_CTL:
       _hid->enqueuePacket(data, len);
       if (_hw) _hw->pulseActivity();
@@ -227,6 +244,7 @@ void BleHidServer::updateStatusCharacteristicValue() {
   pkt.kbLeds = _hid ? _hid->keyboardLeds() : 0;
   pkt.linkEncrypted = _encrypted ? 1 : 0;
   pkt.usbProfile = _hid ? static_cast<uint8_t>(_hid->usbProfile()) : 0;
+  pkt.capabilities = kHostCapKbRepeatTap;
   _charHostStatus->setValue(reinterpret_cast<uint8_t*>(&pkt), sizeof(pkt));
 }
 

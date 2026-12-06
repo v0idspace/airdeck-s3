@@ -8,7 +8,7 @@
 
 Plug a tiny ESP32-S3 SuperMini dongle into any PC, laptop, Android TV, Steam Deck, or media box via USB, pair once over encrypted Bluetooth Low Energy (JustWorks, no PIN), and control everything from a native **Material Design 3** Android app. Because the target device only sees a standard wired USB input device, **zero drivers or companion PC/TV software are needed** — it works in BIOS/login screens, streaming boxes, Smart TVs, Linux, macOS, Windows, and Android OTG hosts.
 
-> **Prebuilt Downloads (v1.2.0):** Grab the latest minified Android APK (`1.44 MiB`, R8 Full Mode + API 33+ Material You monochrome adaptive icon) and ready-to-flash ESP32-S3 factory firmware bins on the [Releases page](https://github.com/v0idspace/airdeck-s3/releases/latest).
+> **Prebuilt Downloads (v1.2.1):** Grab the latest minified Android APK (`1.44 MiB`, R8 Full Mode + API 33+ Material You monochrome adaptive icon) and ready-to-flash ESP32-S3 factory firmware bins on the [Releases page](https://github.com/v0idspace/airdeck-s3/releases/latest).
 
 ---
 
@@ -18,7 +18,7 @@ Plug a tiny ESP32-S3 SuperMini dongle into any PC, laptop, Android TV, Steam Dec
 | :--- | :--- |
 | **Trackpad & Scroll** | Smooth 1-finger cursor with acceleration curves, 2-finger vertical & horizontal (`AC Pan`) scroll, pinch-to-zoom (`Ctrl + Wheel`), tap / 2-finger / 3-finger click, double-tap Drag Lock, holdable physical Left / Mid / Right / Gaming **Back (`0x08`) & Forward (`0x10`)** mouse buttons, dedicated horizontal side-scroll strip, and an **empty Material 3 pop-out vertical edge jog bar** with independent direction inversion. |
 | **Gyro Air Mouse** | Gravity-compensated 6-DOF aiming (`SENSOR_DELAY_FASTEST` gyroscope + `TYPE_GRAVITY` / accelerometer fallback) with zero-drop BLE delta coalescing and 7.5–11.25 ms connection intervals so wrist yaw & pitch feel crisp whether held flat, tilted toward a TV, or rotated in landscape. Includes an **on-screen Gyro Sensitivity slider**, raised tactile **Left Click (Hold to Drag)** / **Right Click** pads, and a **Hold to Pause & Recenter Wrist** clutch bar. |
-| **Portrait `Phone KB`** | Vertical live-forwarding typing surface using your phone's default keyboard (Gboard, swipe, voice dictation, autocorrect) with instant incremental diffing + one-tap **`Paste Clip`**, **`Ctrl+C`**, **`Ctrl+V`**, **`Ctrl+X`**, **`Ctrl+A`**, **`Ctrl+Z`**, `Bksp`, `Enter`, `Tab`, `Esc`, and `Del` chips. |
+| **Portrait `Phone KB`** | Vertical live-forwarding typing surface using your phone's default keyboard (Gboard, swipe, voice dictation, autocorrect) with cursor-aware mid-line editing, serialized FIFO BLE/USB sequencing, and cursor-aware **`Paste Clip`**, **`Bksp`**, **`Ctrl+C/V/X/A/Z`**, `Enter`, `Tab`, `Esc`, and `Del` chips. |
 | **Landscape `Keyboard`** | Full 6-row physical hardware layout (`Esc`, `F1–F12`, `Del`, digits, `QWERTY`, sticky `Shift`/`Ctrl`/`Alt`/`Win`/`AltGr`, arrow keys), host `CAPS` / `NUM` / `SCRL` LED sync, macros (`Alt+Tab`, `Win+D`), and a direct **Clipboard / IME Burst** sender. |
 | **Gamepad Deck** | Landscape dual analog thumbsticks with circular deadzones, `L1`/`L2`/`R1`/`R2`, 8-way D-pad, `L3`/`R3`, Select/Home/Start, optional **Gyro Steering** tilt-to-steer, plus a **persistent USB Controller Profile selector** (`Generic HID`, `Xbox 360 XInput`, `PlayStation DualShock 4`) remembered across phone & dongle reboots. |
 | **Remote & Shutter** | Android TV D-pad (`OK`, `Back`, `Home`, `Search`, `Menu`), Media Transport (`Prev`, `Play/Pause`, `Next`, `Vol-`, `Mute`, `Vol+`, `Power/Sleep`), and **Camera Shutter** (via HID Consumer `Volume Up`, optionally triggered by your phone's physical volume rockers). |
@@ -209,7 +209,8 @@ Custom Service UUID: `a7e40001-3b72-4a9c-b81d-9c54e8120000`
 | `0x08` | `OP_PANIC_RELEASE` | *(none)* — releases all HID states immediately |
 | `0x09` | `OP_CONFIG` | `uint8 ledBrightness, uint8 reserved` |
 | `0x0A` | `OP_SET_CONTROLLER_PROFILE` | `uint8 profile (0=Generic, 1=Xbox360, 2=DS4)` |
-| `0x80` | `OP_HOST_STATUS` *(Notify)* | `uint8 usbMounted, usbSuspended, kbLeds, linkEncrypted, usbProfile` |
+| `0x0B` | `OP_KB_TAP_REPEAT` | `uint8 modifiers, uint8 hidKey, uint8 holdMs, uint16 count` |
+| `0x80` | `OP_HOST_STATUS` *(Notify)* | `uint8 usbMounted, usbSuspended, kbLeds, linkEncrypted, usbProfile, capabilities` |
 
 ---
 
