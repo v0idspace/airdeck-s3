@@ -33,16 +33,18 @@ private val sampleState = BridgeUiState(
     ),
 )
 
-@Preview(name = "Trackpad Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Trackpad AMOLED Dark", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Preview(name = "Trackpad Light", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_NO)
 @Composable
 private fun TrackpadPreview() {
-    S3HIDBridgeTheme(themeMode = ThemeMode.SYSTEM, dynamicColor = false) {
+    S3HIDBridgeTheme(themeMode = ThemeMode.AMOLED, dynamicColor = false) {
         Surface(color = MaterialTheme.colorScheme.background) {
             TrackpadScreen(
                 uiState = sampleState,
                 onMove = { _, _ -> },
                 onScroll = { _, _ -> },
+                onEdgeScroll = {},
+                onEdgeStepScroll = {},
                 onPinchZoom = {},
                 onStepScroll = { _, _ -> },
                 onClickButton = {},
@@ -52,6 +54,7 @@ private fun TrackpadPreview() {
                 onSetSensitivity = {},
                 onSetScrollSpeed = {},
                 onSetNaturalScroll = {},
+                onSetInvertEdgeScroll = {},
                 onSetTapToClick = {},
                 onSetAirMouseEnabled = {},
                 onSetAirMousePaused = {},
@@ -73,6 +76,8 @@ private fun AirMousePreview() {
                 ),
                 onMove = { _, _ -> },
                 onScroll = { _, _ -> },
+                onEdgeScroll = {},
+                onEdgeStepScroll = {},
                 onPinchZoom = {},
                 onStepScroll = { _, _ -> },
                 onClickButton = {},
@@ -82,6 +87,7 @@ private fun AirMousePreview() {
                 onSetSensitivity = {},
                 onSetScrollSpeed = {},
                 onSetNaturalScroll = {},
+                onSetInvertEdgeScroll = {},
                 onSetTapToClick = {},
                 onSetAirMouseEnabled = {},
                 onSetAirMousePaused = {},
@@ -178,6 +184,8 @@ private fun ConnectPreview() {
                 onSetSensitivity = {},
                 onSetPointerAcceleration = {},
                 onSetScrollSpeed = {},
+                onSetNaturalScroll = {},
+                onSetInvertEdgeScroll = {},
                 onSetTypingDelayMs = {},
                 onSetHaptics = {},
                 onSetKeepAwake = {},

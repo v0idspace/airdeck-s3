@@ -28,6 +28,7 @@ data class UserSettings(
     val pointerAcceleration: Boolean = true,
     val scrollSpeed: Float = 1.0f,
     val naturalScroll: Boolean = false,
+    val invertEdgeScroll: Boolean = false,
     val tapToClick: Boolean = true,
     val typingDelayMs: Int = 8,
     val hapticsEnabled: Boolean = true,
@@ -49,6 +50,7 @@ class SettingsRepository(private val context: Context) {
         val POINTER_ACCELERATION = booleanPreferencesKey("pointer_acceleration")
         val SCROLL_SPEED = floatPreferencesKey("scroll_speed")
         val NATURAL_SCROLL = booleanPreferencesKey("natural_scroll")
+        val INVERT_EDGE_SCROLL = booleanPreferencesKey("invert_edge_scroll")
         val TAP_TO_CLICK = booleanPreferencesKey("tap_to_click")
         val TYPING_DELAY_MS = intPreferencesKey("typing_delay_ms")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
@@ -72,6 +74,7 @@ class SettingsRepository(private val context: Context) {
             pointerAcceleration = prefs[Keys.POINTER_ACCELERATION] ?: true,
             scrollSpeed = prefs[Keys.SCROLL_SPEED] ?: 1.0f,
             naturalScroll = prefs[Keys.NATURAL_SCROLL] ?: false,
+            invertEdgeScroll = prefs[Keys.INVERT_EDGE_SCROLL] ?: false,
             tapToClick = prefs[Keys.TAP_TO_CLICK] ?: true,
             typingDelayMs = prefs[Keys.TYPING_DELAY_MS] ?: 8,
             hapticsEnabled = prefs[Keys.HAPTICS_ENABLED] ?: true,
@@ -101,6 +104,7 @@ class SettingsRepository(private val context: Context) {
     suspend fun setPointerAcceleration(enabled: Boolean) = update { it[Keys.POINTER_ACCELERATION] = enabled }
     suspend fun setScrollSpeed(value: Float) = update { it[Keys.SCROLL_SPEED] = value }
     suspend fun setNaturalScroll(enabled: Boolean) = update { it[Keys.NATURAL_SCROLL] = enabled }
+    suspend fun setInvertEdgeScroll(enabled: Boolean) = update { it[Keys.INVERT_EDGE_SCROLL] = enabled }
     suspend fun setTapToClick(enabled: Boolean) = update { it[Keys.TAP_TO_CLICK] = enabled }
     suspend fun setTypingDelayMs(value: Int) = update { it[Keys.TYPING_DELAY_MS] = value }
     suspend fun setHapticsEnabled(enabled: Boolean) = update { it[Keys.HAPTICS_ENABLED] = enabled }

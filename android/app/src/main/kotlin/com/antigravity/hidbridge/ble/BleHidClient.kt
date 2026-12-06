@@ -100,9 +100,10 @@ class BleHidClient(private val context: Context) {
     @Volatile
     private var expectingReboot = false
 
-    // Latest-wins slot for high-frequency mouse/gamepad reports + reliable FIFO queue.
+    // Latest-wins slot (with additive mouse delta coalescing) + FIFO queues for clicks & reliable commands.
     private val writeMutex = Mutex()
     private val reliableQueue = Channel<ByteArray>(capacity = 64)
+    private val discreteFastQueue = Channel<ByteArray>(capacity = 32)
     private var pendingFastPayload: ByteArray? = null
     private var writeInFlight = false
     private val wakeupSignal = Channel<Unit>(capacity = Channel.CONFLATED)
@@ -277,10 +278,17 @@ class BleHidClient(private val context: Context) {
         if (_snapshot.value.linkState !is BleLinkState.Ready) return
         scope.launch {
             writeMutex.withLock {
-                pendingFastPayload = payload
+                pendingFastPayload = HidProtocol.coalesceFastMousePacket(pendingFastPayload, payload)
             }
             wakeupSignal.trySend(Unit)
         }
+    }
+
+    /** Queues discrete low-latency HID state edges (clicks, raw keys, media) without overwriting moves. */
+    fun sendFastDiscrete(payload: ByteArray) {
+        if (_snapshot.value.linkState !is BleLinkState.Ready) return
+        discreteFastQueue.trySend(payload)
+        wakeupSignal.trySend(Unit)
     }
 
     fun sendReliable(payload: ByteArray) {
@@ -291,6 +299,12 @@ class BleHidClient(private val context: Context) {
 
     fun sendPanicRelease() {
         if (gatt == null || reliableCmdChar == null) return
+        while (discreteFastQueue.tryReceive().isSuccess) {
+            // Drain pending discrete clicks before emergency release
+        }
+        scope.launch {
+            writeMutex.withLock { pendingFastPayload = null }
+        }
         reliableQueue.trySend(HidProtocol.encodePanicRelease())
         wakeupSignal.trySend(Unit)
     }
@@ -312,6 +326,19 @@ class BleHidClient(private val context: Context) {
                             char,
                             reliableNext,
                             BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
+                        )
+                        if (!started) break
+                        continue
+                    }
+
+                    val discreteNext = discreteFastQueue.tryReceive().getOrNull()
+                    if (discreteNext != null) {
+                        val char = fastInputChar ?: continue
+                        val started = dispatchWrite(
+                            activeGatt,
+                            char,
+                            discreteNext,
+                            BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE,
                         )
                         if (!started) break
                         continue

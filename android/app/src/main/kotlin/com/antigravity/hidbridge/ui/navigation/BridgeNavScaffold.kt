@@ -59,12 +59,18 @@ fun BridgeNavScaffold(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val backStack = rememberNavBackStack(initialDestination.route)
+    val backStack = rememberNavBackStack(*BridgeBackStack.initialRoutes(initialDestination).toTypedArray())
     var showModeSheet by remember { mutableStateOf(false) }
 
     val activeRoute = backStack.lastOrNull() ?: initialDestination.route
     val currentDest = BridgeDestination.entries.firstOrNull { it.route == activeRoute }
         ?: BridgeDestination.TRACKPAD
+    val hasActiveHeldInputs = uiState.trackpad.activeButtonsMask != 0 ||
+        uiState.trackpad.dragLockEnabled ||
+        uiState.keyboard.stickyModifiers != 0 ||
+        uiState.keyboard.heldModifiers != 0 ||
+        uiState.keyboard.activeKeysCount > 0 ||
+        uiState.gamepad.buttonsMask != 0
 
     val context = LocalContext.current
     val activity = context as? Activity
@@ -97,9 +103,7 @@ fun BridgeNavScaffold(
     }
 
     fun navigateTo(dest: BridgeDestination) {
-        if (backStack.lastOrNull() == dest.route) return
-        backStack.clear()
-        backStack.add(dest.route)
+        BridgeBackStack.navigate(backStack, dest)
     }
 
     val isLandscapeDeck = currentDest.prefersLandscape
@@ -115,6 +119,7 @@ fun BridgeNavScaffold(
                 BridgeTopBar(
                     currentDestination = currentDest,
                     bleSnapshot = uiState.ble,
+                    hasActiveHeldInputs = hasActiveHeldInputs,
                     onOpenModeMenu = { showModeSheet = true },
                     onOpenConnect = { navigateTo(BridgeDestination.CONNECT) },
                     onPanicRelease = viewModel::sendPanicRelease,
@@ -177,6 +182,7 @@ fun BridgeNavScaffold(
                     CompactLandscapeStatusChipRow(
                         currentDestination = currentDest,
                         bleSnapshot = uiState.ble,
+                        hasActiveHeldInputs = hasActiveHeldInputs,
                         onOpenModeMenu = { showModeSheet = true },
                         onOpenConnect = { navigateTo(BridgeDestination.CONNECT) },
                         onPanicRelease = viewModel::sendPanicRelease,
@@ -186,19 +192,15 @@ fun BridgeNavScaffold(
                 Box(modifier = Modifier.weight(1f)) {
                     NavDisplay(
                         backStack = backStack,
-                        onBack = {
-                            if (currentDest != BridgeDestination.TRACKPAD) {
-                                navigateTo(BridgeDestination.TRACKPAD)
-                            } else {
-                                activity?.finish()
-                            }
-                        },
+                        onBack = { BridgeBackStack.popPrevious(backStack) },
                         entryProvider = entryProvider {
                             entry<TrackpadRoute> {
                                 TrackpadScreen(
                                     uiState = uiState,
                                     onMove = viewModel::onTrackpadMove,
                                     onScroll = viewModel::onTrackpadScroll,
+                                    onEdgeScroll = viewModel::onEdgeScroll,
+                                    onEdgeStepScroll = viewModel::onEdgeStepScroll,
                                     onPinchZoom = viewModel::onTrackpadPinchZoom,
                                     onStepScroll = viewModel::onMouseStepScroll,
                                     onClickButton = viewModel::onMouseClick,
@@ -208,6 +210,7 @@ fun BridgeNavScaffold(
                                     onSetSensitivity = viewModel::setTrackpadSensitivity,
                                     onSetScrollSpeed = viewModel::setScrollSpeed,
                                     onSetNaturalScroll = viewModel::setNaturalScroll,
+                                    onSetInvertEdgeScroll = viewModel::setInvertEdgeScroll,
                                     onSetTapToClick = viewModel::setTapToClick,
                                     onSetAirMouseEnabled = viewModel::setAirMouseEnabled,
                                     onSetAirMousePaused = viewModel::setAirMousePaused,
@@ -269,6 +272,8 @@ fun BridgeNavScaffold(
                                     onSetSensitivity = viewModel::setTrackpadSensitivity,
                                     onSetPointerAcceleration = viewModel::setPointerAcceleration,
                                     onSetScrollSpeed = viewModel::setScrollSpeed,
+                                    onSetNaturalScroll = viewModel::setNaturalScroll,
+                                    onSetInvertEdgeScroll = viewModel::setInvertEdgeScroll,
                                     onSetTypingDelayMs = viewModel::setTypingDelayMs,
                                     onSetHaptics = viewModel::setHapticsEnabled,
                                     onSetKeepAwake = viewModel::setKeepScreenAwake,

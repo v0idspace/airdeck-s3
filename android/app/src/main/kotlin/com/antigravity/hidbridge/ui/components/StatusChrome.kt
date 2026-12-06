@@ -20,7 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
-import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Usb
 import androidx.compose.material.icons.filled.UsbOff
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +55,7 @@ import com.antigravity.hidbridge.ui.theme.BridgeTheme
 fun BridgeTopBar(
     currentDestination: BridgeDestination,
     bleSnapshot: BleControllerSnapshot,
+    hasActiveHeldInputs: Boolean,
     onOpenModeMenu: () -> Unit,
     onOpenConnect: () -> Unit,
     onPanicRelease: () -> Unit,
@@ -94,13 +95,21 @@ fun BridgeTopBar(
             FilledTonalIconButton(
                 onClick = onPanicRelease,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.errorContainer,
-                    contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                    containerColor = if (hasActiveHeldInputs) {
+                        MaterialTheme.colorScheme.tertiaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    contentColor = if (hasActiveHeldInputs) {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 ),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.PowerSettingsNew,
-                    contentDescription = "Release all stuck inputs",
+                    imageVector = Icons.Filled.RestartAlt,
+                    contentDescription = "Release stuck inputs",
                 )
             }
         },
@@ -111,6 +120,7 @@ fun BridgeTopBar(
 fun CompactLandscapeStatusChipRow(
     currentDestination: BridgeDestination,
     bleSnapshot: BleControllerSnapshot,
+    hasActiveHeldInputs: Boolean,
     onOpenModeMenu: () -> Unit,
     onOpenConnect: () -> Unit,
     onPanicRelease: () -> Unit,
@@ -169,7 +179,11 @@ fun CompactLandscapeStatusChipRow(
         Surface(
             onClick = onPanicRelease,
             shape = MaterialTheme.shapes.small,
-            color = MaterialTheme.colorScheme.errorContainer,
+            color = if (hasActiveHeldInputs) {
+                MaterialTheme.colorScheme.tertiaryContainer
+            } else {
+                MaterialTheme.colorScheme.surfaceContainerHigh
+            },
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -177,15 +191,23 @@ fun CompactLandscapeStatusChipRow(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Icon(
-                    imageVector = Icons.Filled.PowerSettingsNew,
-                    contentDescription = "Release all held keys",
-                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    imageVector = Icons.Filled.RestartAlt,
+                    contentDescription = "Release stuck inputs",
+                    tint = if (hasActiveHeldInputs) {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     modifier = Modifier.size(16.dp),
                 )
                 Text(
-                    text = "Release",
+                    text = "Unstick",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onErrorContainer,
+                    color = if (hasActiveHeldInputs) {
+                        MaterialTheme.colorScheme.onTertiaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                 )
             }
         }

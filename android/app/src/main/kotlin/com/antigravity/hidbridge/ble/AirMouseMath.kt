@@ -93,7 +93,7 @@ class AirMouseDeltaAccumulator {
         val dPitch = -pitchRate * scale * clampedDt
 
         val pxPerRad = BASE_PX_PER_RAD * sensitivity.coerceIn(0.3f, 4.0f)
-        val flickBoost = 1f + ((angSpeed - TREMOR_DEADZONE_RAD_S) / 1.4f).coerceIn(0f, 1.35f)
+        val flickBoost = 1f + ((angSpeed - TREMOR_DEADZONE_RAD_S) / 1.15f).coerceIn(0f, 1.85f)
 
         val totalX = remX + dYaw * pxPerRad * flickBoost
         val totalY = remY + dPitch * pxPerRad * flickBoost
@@ -109,7 +109,7 @@ class AirMouseDeltaAccumulator {
     }
 
     companion object {
-        private const val TREMOR_DEADZONE_RAD_S = 0.028f
-        private const val BASE_PX_PER_RAD = 1350f
+        private const val TREMOR_DEADZONE_RAD_S = 0.016f
+        private const val BASE_PX_PER_RAD = 1850f
     }
 }

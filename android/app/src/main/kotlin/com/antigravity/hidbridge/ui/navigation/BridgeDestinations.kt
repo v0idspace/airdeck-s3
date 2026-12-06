@@ -83,3 +83,42 @@ enum class BridgeDestination(
         }
     }
 }
+
+/** Single-top back stack manager keeping [TrackpadRoute] anchored at index 0 for predictable Android Back behavior. */
+object BridgeBackStack {
+    fun initialRoutes(initialDestination: BridgeDestination): List<NavKey> =
+        if (initialDestination == BridgeDestination.TRACKPAD) {
+            listOf(TrackpadRoute)
+        } else {
+            listOf(TrackpadRoute, initialDestination.route)
+        }
+
+    fun navigate(backStack: MutableList<NavKey>, destination: BridgeDestination) {
+        val target = destination.route
+        if (backStack.lastOrNull() == target) return
+        if (backStack.isEmpty()) {
+            backStack.add(TrackpadRoute)
+        }
+        if (target == TrackpadRoute) {
+            while (backStack.size > 1) {
+                backStack.removeAt(backStack.lastIndex)
+            }
+            if (backStack[0] != TrackpadRoute) {
+                backStack[0] = TrackpadRoute
+            }
+            return
+        }
+        for (i in backStack.lastIndex downTo 1) {
+            if (backStack[i] == target) {
+                backStack.removeAt(i)
+            }
+        }
+        backStack.add(target)
+    }
+
+    fun popPrevious(backStack: MutableList<NavKey>): Boolean {
+        if (backStack.size <= 1) return false
+        backStack.removeAt(backStack.lastIndex)
+        return true
+    }
+}

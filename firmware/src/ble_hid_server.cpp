@@ -133,8 +133,8 @@ void BleHidServer::handleConnect(BLEServer* server, ble_gap_conn_desc* desc) {
   _encrypted = desc ? (desc->sec_state.encrypted != 0) : false;
 
   if (desc && server) {
-    // Request low-latency 7.5-15ms connection interval for smooth 60-120Hz trackpad/gamepad.
-    server->requestConnParams(desc->conn_handle, 6, 12, 0, 400);
+    // Request tightest 7.5-11.25ms connection interval for high-rate gyro/trackpad smoothing.
+    server->requestConnParams(desc->conn_handle, 6, 9, 0, 400);
   }
   updateStatusCharacteristicValue();
 }

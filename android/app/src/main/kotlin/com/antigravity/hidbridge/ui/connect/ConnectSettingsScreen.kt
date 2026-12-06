@@ -74,6 +74,8 @@ fun ConnectSettingsScreen(
     onSetSensitivity: (Float) -> Unit,
     onSetPointerAcceleration: (Boolean) -> Unit,
     onSetScrollSpeed: (Float) -> Unit,
+    onSetNaturalScroll: (Boolean) -> Unit,
+    onSetInvertEdgeScroll: (Boolean) -> Unit,
     onSetTypingDelayMs: (Int) -> Unit,
     onSetHaptics: (Boolean) -> Unit,
     onSetKeepAwake: (Boolean) -> Unit,
@@ -335,15 +337,25 @@ fun ConnectSettingsScreen(
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = ThemeMode.entries.size),
                                 label = {
                                     Text(
-                                        when (mode) {
+                                        text = when (mode) {
                                             ThemeMode.SYSTEM -> "System"
                                             ThemeMode.LIGHT -> "Light"
                                             ThemeMode.DARK -> "Dark"
+                                            ThemeMode.AMOLED -> "AMOLED"
                                         },
+                                        maxLines = 1,
                                     )
                                 },
                             )
                         }
+                    }
+
+                    if (settings.themeMode == ThemeMode.AMOLED) {
+                        Text(
+                            text = "AMOLED Dark active: pure #000000 black background surfaces.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -395,6 +407,18 @@ fun ConnectSettingsScreen(
                         value = settings.scrollSpeed,
                         onValueChange = onSetScrollSpeed,
                         valueRange = 0.4f..2.5f,
+                    )
+                    SettingsSwitchRow(
+                        title = "Natural Scroll",
+                        subtitle = "Content moves in the same direction as your fingers",
+                        checked = settings.naturalScroll,
+                        onCheckedChange = onSetNaturalScroll,
+                    )
+                    SettingsSwitchRow(
+                        title = "Reverse Edge Scrollbar Direction",
+                        subtitle = "Flip only the right-edge scroll bar relative to 2-finger scroll",
+                        checked = settings.invertEdgeScroll,
+                        onCheckedChange = onSetInvertEdgeScroll,
                     )
                     Text("Clipboard Typing Pace: ${settings.typingDelayMs} ms / key")
                     Slider(

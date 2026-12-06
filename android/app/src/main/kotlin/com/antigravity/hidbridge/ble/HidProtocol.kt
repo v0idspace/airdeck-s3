@@ -115,6 +115,29 @@ object HidProtocol {
         (buttonsMask and 0x1F).toByte(),
     )
 
+    /**
+     * Merges consecutive queued [OP_MOUSE_MOVE] packets instead of discarding intermediate
+     * gyro/trackpad deltas while a GATT write is in flight.
+     */
+    fun coalesceFastMousePacket(existing: ByteArray?, incoming: ByteArray): ByteArray {
+        if (existing != null &&
+            existing.size == 6 &&
+            incoming.size == 6 &&
+            existing[0] == OP_MOUSE_MOVE &&
+            incoming[0] == OP_MOUSE_MOVE
+        ) {
+            return byteArrayOf(
+                OP_MOUSE_MOVE,
+                (existing[1].toInt() + incoming[1].toInt()).coerceIn(-127, 127).toByte(),
+                (existing[2].toInt() + incoming[2].toInt()).coerceIn(-127, 127).toByte(),
+                (existing[3].toInt() + incoming[3].toInt()).coerceIn(-127, 127).toByte(),
+                (existing[4].toInt() + incoming[4].toInt()).coerceIn(-127, 127).toByte(),
+                incoming[5],
+            )
+        }
+        return incoming
+    }
+
     fun encodeKeyboardRaw(modifiers: Int, keys: IntArray): ByteArray {
         val out = ByteArray(8)
         out[0] = OP_KB_RAW_REPORT

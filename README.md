@@ -8,7 +8,7 @@
 
 Plug a tiny ESP32-S3 SuperMini dongle into any PC, laptop, Android TV, Steam Deck, or media box via USB, pair once over encrypted Bluetooth Low Energy (JustWorks, no PIN), and control everything from a native **Material Design 3** Android app. Because the target device only sees a standard wired USB input device, **zero drivers or companion PC/TV software are needed** — it works in BIOS/login screens, streaming boxes, Smart TVs, Linux, macOS, Windows, and Android OTG hosts.
 
-> **Prebuilt Downloads:** Grab the latest minified Android APK (`1.44 MiB`, R8 Full Mode + API 33+ Material You monochrome adaptive icon) and ready-to-flash ESP32-S3 factory firmware bins on the [Releases page](https://github.com/v0idspace/airdeck-s3/releases/latest).
+> **Prebuilt Downloads (v1.2.0):** Grab the latest minified Android APK (`1.44 MiB`, R8 Full Mode + API 33+ Material You monochrome adaptive icon) and ready-to-flash ESP32-S3 factory firmware bins on the [Releases page](https://github.com/v0idspace/airdeck-s3/releases/latest).
 
 ---
 
@@ -16,13 +16,13 @@ Plug a tiny ESP32-S3 SuperMini dongle into any PC, laptop, Android TV, Steam Dec
 
 | Mode | Capabilities |
 | :--- | :--- |
-| **Trackpad & Scroll** | Smooth 1-finger cursor with acceleration curves, 2-finger vertical & horizontal (`AC Pan`) scroll, pinch-to-zoom (`Ctrl + Wheel`), tap / 2-finger / 3-finger click, double-tap Drag Lock, physical Left / Mid / Right / Back / Forward mouse buttons, dedicated horizontal side-scroll strip, and a **slim Material 3 pop-out vertical edge scrollbar**. |
-| **Gyro Air Mouse** | Gravity-compensated 6-DOF aiming (`TYPE_GYROSCOPE` + `TYPE_GRAVITY`, with accelerometer fallback) so wrist yaw & pitch work naturally whether held flat, tilted toward a TV, or rotated in landscape. Includes an **on-screen Gyro Sensitivity slider**, raised tactile **Left Click (Hold to Drag)** / **Right Click** pads, and a **Hold to Pause & Recenter Wrist** clutch bar. |
+| **Trackpad & Scroll** | Smooth 1-finger cursor with acceleration curves, 2-finger vertical & horizontal (`AC Pan`) scroll, pinch-to-zoom (`Ctrl + Wheel`), tap / 2-finger / 3-finger click, double-tap Drag Lock, holdable physical Left / Mid / Right / Gaming **Back (`0x08`) & Forward (`0x10`)** mouse buttons, dedicated horizontal side-scroll strip, and an **empty Material 3 pop-out vertical edge jog bar** with independent direction inversion. |
+| **Gyro Air Mouse** | Gravity-compensated 6-DOF aiming (`SENSOR_DELAY_FASTEST` gyroscope + `TYPE_GRAVITY` / accelerometer fallback) with zero-drop BLE delta coalescing and 7.5–11.25 ms connection intervals so wrist yaw & pitch feel crisp whether held flat, tilted toward a TV, or rotated in landscape. Includes an **on-screen Gyro Sensitivity slider**, raised tactile **Left Click (Hold to Drag)** / **Right Click** pads, and a **Hold to Pause & Recenter Wrist** clutch bar. |
 | **Portrait `Phone KB`** | Vertical live-forwarding typing surface using your phone's default keyboard (Gboard, swipe, voice dictation, autocorrect) with instant incremental diffing + one-tap **`Paste Clip`**, **`Ctrl+C`**, **`Ctrl+V`**, **`Ctrl+X`**, **`Ctrl+A`**, **`Ctrl+Z`**, `Bksp`, `Enter`, `Tab`, `Esc`, and `Del` chips. |
 | **Landscape `Keyboard`** | Full 6-row physical hardware layout (`Esc`, `F1–F12`, `Del`, digits, `QWERTY`, sticky `Shift`/`Ctrl`/`Alt`/`Win`/`AltGr`, arrow keys), host `CAPS` / `NUM` / `SCRL` LED sync, macros (`Alt+Tab`, `Win+D`), and a direct **Clipboard / IME Burst** sender. |
 | **Gamepad Deck** | Landscape dual analog thumbsticks with circular deadzones, `L1`/`L2`/`R1`/`R2`, 8-way D-pad, `L3`/`R3`, Select/Home/Start, optional **Gyro Steering** tilt-to-steer, plus a **persistent USB Controller Profile selector** (`Generic HID`, `Xbox 360 XInput`, `PlayStation DualShock 4`) remembered across phone & dongle reboots. |
 | **Remote & Shutter** | Android TV D-pad (`OK`, `Back`, `Home`, `Search`, `Menu`), Media Transport (`Prev`, `Play/Pause`, `Next`, `Vol-`, `Mute`, `Vol+`, `Power/Sleep`), and **Camera Shutter** (via HID Consumer `Volume Up`, optionally triggered by your phone's physical volume rockers). |
-| **Security & Craft** | BLE 5.0 NimBLE **LE Secure Connections + NVS Bonding** (no PIN code prompt), low-latency `WRITE_TYPE_NO_RESPONSE` slot with packet coalescing, **Material You** Dynamic Color + Light/Dark/System theme override, Android 13+ monochrome adaptive icon, and an ultra-lean `1.44 MiB` R8-minified APK. |
+| **Security & Craft** | BLE 5.0 NimBLE **LE Secure Connections + NVS Bonding** (no PIN code prompt), discrete click queue + delta-coalesced `WRITE_TYPE_NO_RESPONSE`, **Material You** Dynamic Color + **`System` / `Light` / `Dark` / `AMOLED` Pure Black** theme override, persisted **Natural Scroll** + **Reverse Edge Scrollbar**, intuitive Android Back-stack navigation, Android 13+ monochrome adaptive icon, and a `1.44 MiB` R8-minified APK. |
 
 ---
 
@@ -60,10 +60,10 @@ Built and tested specifically around the compact **ESP32-S3 SuperMini (`esp32-s3
 
 ### Android App Demo Gallery
 
-#### Trackpad, Slim Pop-Out Scrollbar & Gyro Air Mouse
-| Multi-Touch Trackpad (Dark) | Slim Pop-Out Edge Scrollbar | Gyro Air Mouse Mode | Light Material You Theme |
+#### Trackpad, Empty Pop-Out Edge Scrollbar & Gyro Air Mouse
+| Multi-Touch Trackpad (AMOLED) | Empty Pop-Out Edge Jog Bar | Gyro Air Mouse Mode | Light Material You Theme |
 | :---: | :---: | :---: | :---: |
-| <img src="docs/images/demo-trackpad.png" width="205" alt="Trackpad Dark" /> | <img src="docs/images/demo-scrollbar-popout.png" width="205" alt="Pop-out Edge Scrollbar" /> | <img src="docs/images/demo-air-mouse.png" width="205" alt="Air Mouse Deck" /> | <img src="docs/images/demo-trackpad-light.png" width="205" alt="Trackpad Light" /> |
+| <img src="docs/images/demo-trackpad.png" width="205" alt="Trackpad AMOLED Dark" /> | <img src="docs/images/demo-scrollbar-popout.png" width="205" alt="Pop-out Edge Scrollbar" /> | <img src="docs/images/demo-air-mouse.png" width="205" alt="Air Mouse Deck" /> | <img src="docs/images/demo-trackpad-light.png" width="205" alt="Trackpad Light" /> |
 
 #### Keyboards, Gamepad Controller Profiles & TV Remote
 | Portrait `Phone KB` (IME + Clipboard) | Android TV Remote & Camera Shutter | Connect, Pairing & Tuning |
@@ -179,7 +179,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 3. Open **AirDeck S3** on your phone -> **Connect** tab -> grant Bluetooth permission -> tap **Scan for S3 Bridge**.
 4. Tap **`S3 HID Bridge`** to pair automatically via BLE **JustWorks** (no PIN entry needed). LED turns steady **emerald** and the app shows a green **`S3 HID Bridge • USB Ready`** pill!
 5. Switch cleanly between modes via the bottom bar (portrait), side rail (tablet), or top mode menu (landscape):
-   - **Trackpad / Air Mouse:** Toggle **Air Mouse** chip for gyro wrist steering + on-screen **Gyro Sensitivity** slider (`0.4x–3.5x`) + large **LEFT CLICK** / **RIGHT CLICK** pads + **Hold to Pause & Recenter Wrist**. Slide the slim bar along the right edge to pop out the Material 3 scroll handle anytime.
+   - **Trackpad / Air Mouse:** Toggle **Air Mouse** chip for gyro wrist steering + on-screen **Gyro Sensitivity** slider (`0.4x–3.5x`) + large **LEFT CLICK** / **RIGHT CLICK** pads + **Hold to Pause & Recenter Wrist**. Use the bottom **`Back` / `Fwd` side-arrow buttons** (tap or press-and-hold) for mouse buttons 4 & 5, or drag along the **empty pop-out vertical jog bar** along the right edge (`Reverse Edge Scrollbar` & `Natural Scroll` are persisted in **Connect & Settings** along with **`System` / `Light` / `Dark` / `AMOLED`** theme).
    - **Phone KB:** Type fast vertically using Gboard/swipe/voice dictation, or paste directly with **Paste Clip** / **`Ctrl+C`** / **`Ctrl+V`**.
    - **Keyboard:** Full landscape hardware key matrix (`F1–F12`, modifiers, arrows, clipboard burst).
    - **Gamepad:** Choose **`Generic HID`**, **`Xbox 360 (XInput)`**, or **`PlayStation (DualShock 4)`** from the top dropdown — remembered permanently on both phone & dongle.
@@ -244,7 +244,7 @@ airdeck-s3/
 │       │   ├── ble/           # BleHidClient, HidProtocol, AirMouseMath, TrackpadMath, GamepadMath
 │       │   ├── data/          # DataStore SettingsRepository
 │       │   └── ui/            # Navigation 3 scaffold, Trackpad + AirMouse, PhoneKB, LandscapeKB, Gamepad, Remote, Connect
-│       └── test/kotlin/.../   # JVM unit tests (HidProtocolTest, TrackpadAndGamepadMathTest)
+│       └── test/kotlin/.../   # JVM unit tests (HidProtocolTest, TrackpadAndGamepadMathTest, BridgeBackStackTest)
 ├── docs/images/               # Curated hardware photo & Material 3 demo screenshots
 └── LICENSE                    # MIT License
 ```

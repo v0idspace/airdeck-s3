@@ -291,6 +291,19 @@ class BridgeViewModel(
         )
     }
 
+    fun onEdgeScroll(dyPx: Float) {
+        val s = uiState.value.settings
+        val effectiveDy = if (s.invertEdgeScroll) -dyPx else dyPx
+        onTrackpadScroll(0f, effectiveDy)
+    }
+
+    fun onEdgeStepScroll(up: Boolean) {
+        val s = uiState.value.settings
+        val rawWheel = if (up) 2 else -2
+        val effectiveWheel = if (s.invertEdgeScroll) -rawWheel else rawWheel
+        onMouseStepScroll(wheel = effectiveWheel, pan = 0)
+    }
+
     fun onTrackpadPinchZoom(scaleDelta: Float) {
         val wheelStep = trackpadAccumulator.quantizeStep((scaleDelta - 1f) * 14f)
         if (wheelStep == 0) return
@@ -320,9 +333,12 @@ class BridgeViewModel(
     }
 
     fun onMouseClick(buttonBit: Int) {
-        val base = if (trackpadState.value.dragLockEnabled) HidProtocol.MOUSE_LEFT else 0
-        bleClient.sendFast(HidProtocol.encodeMouseButtons(base or buttonBit))
-        bleClient.sendFast(HidProtocol.encodeMouseButtons(base))
+        viewModelScope.launch {
+            val base = effectiveMouseMask()
+            bleClient.sendFastDiscrete(HidProtocol.encodeMouseButtons(base or buttonBit))
+            delay(22L)
+            bleClient.sendFastDiscrete(HidProtocol.encodeMouseButtons(effectiveMouseMask()))
+        }
     }
 
     fun setMouseButtonHeld(buttonBit: Int, held: Boolean) {
@@ -330,12 +346,12 @@ class BridgeViewModel(
             val next = if (held) current.activeButtonsMask or buttonBit else current.activeButtonsMask and buttonBit.inv()
             current.copy(activeButtonsMask = next)
         }
-        bleClient.sendFast(HidProtocol.encodeMouseButtons(effectiveMouseMask()))
+        bleClient.sendFastDiscrete(HidProtocol.encodeMouseButtons(effectiveMouseMask()))
     }
 
     fun toggleDragLock() {
         trackpadState.update { it.copy(dragLockEnabled = !it.dragLockEnabled) }
-        bleClient.sendFast(HidProtocol.encodeMouseButtons(effectiveMouseMask()))
+        bleClient.sendFastDiscrete(HidProtocol.encodeMouseButtons(effectiveMouseMask()))
     }
 
     fun resetTrackpadAccumulator() = trackpadAccumulator.reset()
@@ -366,7 +382,7 @@ class BridgeViewModel(
         }
         val wantListen = active && trackpadState.value.airMouseEnabled && gyroSensor != null
         if (wantListen && !airMouseListenerRegistered) {
-            sensorManager.registerListener(airMouseListener, gyroSensor, SensorManager.SENSOR_DELAY_GAME)
+            sensorManager.registerListener(airMouseListener, gyroSensor, SensorManager.SENSOR_DELAY_FASTEST)
             val gravSensor = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
                 ?: sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
             if (gravSensor != null) {
@@ -464,7 +480,7 @@ class BridgeViewModel(
         val combinedMods = state.stickyModifiers or state.heldModifiers
         val keys = activeKeyCodes.take(6).toIntArray()
         keyboardState.update { it.copy(activeKeysCount = keys.size) }
-        bleClient.sendFast(HidProtocol.encodeKeyboardRaw(combinedMods, keys))
+        bleClient.sendFastDiscrete(HidProtocol.encodeKeyboardRaw(combinedMods, keys))
     }
 
     // ---- Gamepad Actions ----
@@ -534,7 +550,7 @@ class BridgeViewModel(
     // ---- Remote & Camera Shutter ----
 
     fun sendConsumerTap(usageId: Int) {
-        bleClient.sendFast(HidProtocol.encodeConsumerControl(usageId, HidProtocol.CONSUMER_TAP))
+        bleClient.sendFastDiscrete(HidProtocol.encodeConsumerControl(usageId, HidProtocol.CONSUMER_TAP))
     }
 
     fun setVolumeShutterIntercept(enabled: Boolean) {
@@ -550,6 +566,7 @@ class BridgeViewModel(
     fun setPointerAcceleration(v: Boolean) = viewModelScope.launch { settingsRepository.setPointerAcceleration(v) }
     fun setScrollSpeed(v: Float) = viewModelScope.launch { settingsRepository.setScrollSpeed(v) }
     fun setNaturalScroll(v: Boolean) = viewModelScope.launch { settingsRepository.setNaturalScroll(v) }
+    fun setInvertEdgeScroll(v: Boolean) = viewModelScope.launch { settingsRepository.setInvertEdgeScroll(v) }
     fun setTapToClick(v: Boolean) = viewModelScope.launch { settingsRepository.setTapToClick(v) }
     fun setTypingDelayMs(v: Int) = viewModelScope.launch { settingsRepository.setTypingDelayMs(v) }
     fun setHapticsEnabled(v: Boolean) = viewModelScope.launch { settingsRepository.setHapticsEnabled(v) }

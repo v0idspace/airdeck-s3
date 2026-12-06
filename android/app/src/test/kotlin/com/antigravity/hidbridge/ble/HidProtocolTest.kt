@@ -120,4 +120,21 @@ class HidProtocolTest {
         assertEquals(2, replaced.backspaces)
         assertEquals("he ", replaced.textToType)
     }
+
+    @Test
+    fun coalesceFastMousePacket_sumsDeltasAndClampsCleanly() {
+        val first = HidProtocol.encodeMouseMove(dx = 40, dy = -30, wheel = 1, pan = 0, buttonsMask = HidProtocol.MOUSE_LEFT)
+        val second = HidProtocol.encodeMouseMove(dx = 95, dy = -10, wheel = 2, pan = -1, buttonsMask = HidProtocol.MOUSE_BACKWARD)
+        val merged = HidProtocol.coalesceFastMousePacket(first, second)
+        assertArrayEquals(
+            byteArrayOf(0x01, 127, (-40).toByte(), 3, (-1).toByte(), HidProtocol.MOUSE_BACKWARD.toByte()),
+            merged,
+        )
+    }
+
+    @Test
+    fun encodeMouseButtons_mapsGamingSideButtonsCorrectly() {
+        val sideMask = HidProtocol.MOUSE_BACKWARD or HidProtocol.MOUSE_FORWARD
+        assertArrayEquals(byteArrayOf(0x02, 0x18), HidProtocol.encodeMouseButtons(sideMask))
+    }
 }

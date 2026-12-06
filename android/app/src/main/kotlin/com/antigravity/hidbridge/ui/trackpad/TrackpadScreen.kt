@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -27,7 +26,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -38,7 +36,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
@@ -77,25 +74,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.antigravity.hidbridge.ble.HidProtocol
 import com.antigravity.hidbridge.ui.BridgeUiState
 import com.antigravity.hidbridge.ui.theme.TabularTelemetryStyle
 import kotlin.math.abs
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -103,6 +98,8 @@ fun TrackpadScreen(
     uiState: BridgeUiState,
     onMove: (Float, Float) -> Unit,
     onScroll: (Float, Float) -> Unit,
+    onEdgeScroll: (Float) -> Unit,
+    onEdgeStepScroll: (up: Boolean) -> Unit,
     onPinchZoom: (Float) -> Unit,
     onStepScroll: (wheel: Int, pan: Int) -> Unit,
     onClickButton: (Int) -> Unit,
@@ -112,6 +109,7 @@ fun TrackpadScreen(
     onSetSensitivity: (Float) -> Unit,
     onSetScrollSpeed: (Float) -> Unit,
     onSetNaturalScroll: (Boolean) -> Unit,
+    onSetInvertEdgeScroll: (Boolean) -> Unit,
     onSetTapToClick: (Boolean) -> Unit,
     onSetAirMouseEnabled: (Boolean) -> Unit,
     onSetAirMousePaused: (Boolean) -> Unit,
@@ -232,7 +230,7 @@ fun TrackpadScreen(
             ) {
                 val deckModifier = Modifier
                     .fillMaxSize()
-                    .padding(end = 14.dp)
+                    .padding(end = 22.dp)
 
                 if (uiState.trackpad.airMouseEnabled) {
                     AirMouseDeck(
@@ -284,15 +282,15 @@ fun TrackpadScreen(
                     )
                 }
 
-                SlimPopoutVerticalScrollbar(
-                    onWheelDrag = { dy -> onScroll(0f, dy) },
+                EmptyEdgeScrollBar(
+                    onWheelDrag = onEdgeScroll,
                     onStepUp = {
                         triggerClickHaptic()
-                        onStepScroll(2, 0)
+                        onEdgeStepScroll(true)
                     },
                     onStepDown = {
                         triggerClickHaptic()
-                        onStepScroll(-2, 0)
+                        onEdgeStepScroll(false)
                     },
                     onDragStarted = { triggerClickHaptic() },
                     onReset = onResetAccumulator,
@@ -350,24 +348,24 @@ fun TrackpadScreen(
                 },
                 modifier = Modifier.weight(1.15f),
             )
-            FilledTonalIconButton(
-                onClick = {
-                    triggerClickHaptic()
-                    onClickButton(HidProtocol.MOUSE_BACKWARD)
+            HoldableMouseIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = "Mouse Back button (Side Button 4)",
+                isHeld = (uiState.trackpad.activeButtonsMask and HidProtocol.MOUSE_BACKWARD) != 0,
+                onPressChanged = { held ->
+                    if (held) triggerClickHaptic()
+                    onHoldButton(HidProtocol.MOUSE_BACKWARD, held)
                 },
-                modifier = Modifier.size(48.dp),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Mouse Back button")
-            }
-            FilledTonalIconButton(
-                onClick = {
-                    triggerClickHaptic()
-                    onClickButton(HidProtocol.MOUSE_FORWARD)
+            )
+            HoldableMouseIconButton(
+                icon = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = "Mouse Forward button (Side Button 5)",
+                isHeld = (uiState.trackpad.activeButtonsMask and HidProtocol.MOUSE_FORWARD) != 0,
+                onPressChanged = { held ->
+                    if (held) triggerClickHaptic()
+                    onHoldButton(HidProtocol.MOUSE_FORWARD, held)
                 },
-                modifier = Modifier.size(48.dp),
-            ) {
-                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Mouse Forward button")
-            }
+            )
         }
     }
 
@@ -420,6 +418,17 @@ fun TrackpadScreen(
                     Switch(
                         checked = uiState.settings.tapToClick,
                         onCheckedChange = onSetTapToClick,
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Reverse edge scrollbar", style = MaterialTheme.typography.bodyLarge)
+                    Switch(
+                        checked = uiState.settings.invertEdgeScroll,
+                        onCheckedChange = onSetInvertEdgeScroll,
                     )
                 }
                 Spacer(Modifier.height(16.dp))
@@ -588,7 +597,7 @@ private fun TouchpadSurface(
 }
 
 @Composable
-private fun SlimPopoutVerticalScrollbar(
+private fun EmptyEdgeScrollBar(
     onWheelDrag: (Float) -> Unit,
     onStepUp: () -> Unit,
     onStepDown: () -> Unit,
@@ -598,56 +607,45 @@ private fun SlimPopoutVerticalScrollbar(
 ) {
     var isTouching by remember { mutableStateOf(false) }
     var trackHeightPx by remember { mutableIntStateOf(0) }
-    var thumbFraction by remember { mutableFloatStateOf(0.5f) }
 
-    val animFraction by animateFloatAsState(
-        targetValue = if (isTouching) thumbFraction else 0.5f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "edgeScrollFraction",
-    )
     val railWidth by animateDpAsState(
-        targetValue = if (isTouching) 44.dp else 8.dp,
+        targetValue = if (isTouching) 40.dp else 14.dp,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
+            dampingRatio = Spring.DampingRatioLowBouncy,
             stiffness = Spring.StiffnessMediumLow,
         ),
-        label = "edgeRailWidth",
+        label = "emptyEdgeRailWidth",
     )
-    val thumbHeight by animateDpAsState(
-        targetValue = if (isTouching) 88.dp else 64.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-        ),
-        label = "edgeThumbHeight",
-    )
-    val trackColor by animateColorAsState(
+    val railColor by animateColorAsState(
         targetValue = if (isTouching) {
-            MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.85f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.65f)
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.72f)
         },
-        label = "edgeTrackColor",
+        label = "emptyEdgeRailColor",
     )
-    val thumbColor by animateColorAsState(
+    val borderColor by animateColorAsState(
         targetValue = if (isTouching) {
-            MaterialTheme.colorScheme.primaryContainer
+            MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.75f)
         },
-        label = "edgeThumbColor",
+        label = "emptyEdgeRailBorder",
+    )
+    val chevronColor by animateColorAsState(
+        targetValue = if (isTouching) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+        },
+        label = "emptyEdgeChevronColor",
     )
     val elevation by animateDpAsState(
-        targetValue = if (isTouching) 6.dp else 0.dp,
-        label = "edgeThumbElevation",
+        targetValue = if (isTouching) 4.dp else 0.dp,
+        label = "emptyEdgeElevation",
     )
 
-    val density = LocalDensity.current
-
-    // 48.dp interactive hit target satisfies Material 3 touch ergonomics while visually staying 8.dp wide at rest.
+    // 48.dp touch target box preserves M3 ergonomics while the empty groove rests at 14.dp and widens on touch.
     Box(
         modifier = modifier
             .width(48.dp)
@@ -658,28 +656,20 @@ private fun SlimPopoutVerticalScrollbar(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     isTouching = true
                     onDragStarted()
-                    if (trackHeightPx > 0) {
-                        thumbFraction = (down.position.y / trackHeightPx).coerceIn(0.08f, 0.92f)
-                    }
                     var totalDragY = 0f
                     do {
                         val ev = awaitPointerEvent()
                         ev.changes.firstOrNull { it.id == down.id }?.let { c ->
-                            if (c.pressed) {
-                                if (trackHeightPx > 0) {
-                                    thumbFraction = (c.position.y / trackHeightPx).coerceIn(0.08f, 0.92f)
-                                }
-                                if (c.positionChanged()) {
-                                    val dy = c.position.y - c.previousPosition.y
-                                    totalDragY += abs(dy)
-                                    onWheelDrag(dy)
-                                    c.consume()
-                                }
+                            if (c.pressed && c.positionChanged()) {
+                                val dy = c.position.y - c.previousPosition.y
+                                totalDragY += abs(dy)
+                                onWheelDrag(dy)
+                                c.consume()
                             }
                         }
                     } while (ev.changes.any { it.pressed })
 
-                    // Quick tap near top or bottom steps one scroll notch for accessibility.
+                    // Quick tap near top or bottom steps one scroll notch cleanly.
                     if (totalDragY < 10f && trackHeightPx > 0) {
                         val relY = down.position.y / trackHeightPx
                         if (relY < 0.42f) {
@@ -692,68 +682,61 @@ private fun SlimPopoutVerticalScrollbar(
                     onReset()
                 }
             }
-            .semantics { contentDescription = "Slim vertical scroll bar. Slide up or down to scroll, or tap top or bottom to step." },
+            .semantics {
+                contentDescription = "Vertical relative scroll bar. Slide anywhere up or down to scroll, or tap top or bottom to step."
+            },
         contentAlignment = Alignment.CenterEnd,
     ) {
-        // Slim vertical pill track
-        Box(
-            modifier = Modifier
-                .width(railWidth)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(trackColor),
-        )
-
-        // Pop-out scrubber handle tracking touch Y smoothly
-        val thumbHeightPx = with(density) { thumbHeight.toPx() }
-        val maxTravel = (trackHeightPx - thumbHeightPx).coerceAtLeast(0f)
-        val centerOffsetY = ((animFraction - 0.5f) * maxTravel).roundToInt()
-
         Surface(
             modifier = Modifier
-                .offset { IntOffset(x = 0, y = centerOffsetY) }
                 .width(railWidth)
-                .height(thumbHeight),
+                .fillMaxHeight(),
             shape = CircleShape,
-            color = thumbColor,
+            color = railColor,
             tonalElevation = elevation,
             shadowElevation = elevation,
-            border = if (isTouching) {
-                BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
-            } else {
-                null
-            },
+            border = BorderStroke(if (isTouching) 1.5.dp else 1.dp, borderColor),
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                AnimatedVisibility(
-                    visible = isTouching,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.KeyboardArrowUp,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(16.dp),
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Subtle empty-channel tactile jog ticks (no movable thumb handle)
+                val ribAlpha = if (isTouching) 0.34f else 0.16f
+                val ribTint = chevronColor
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val step = 18.dp.toPx()
+                    val halfSpan = size.width * 0.24f
+                    val cx = size.width / 2f
+                    val topPad = 32.dp.toPx()
+                    val bottomPad = size.height - 32.dp.toPx()
+                    var y = topPad
+                    while (y <= bottomPad) {
+                        drawLine(
+                            color = ribTint.copy(alpha = ribAlpha),
+                            start = Offset(cx - halfSpan, y),
+                            end = Offset(cx + halfSpan, y),
+                            strokeWidth = 1.dp.toPx(),
                         )
-                        Icon(
-                            imageVector = Icons.Filled.DragIndicator,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Icon(
-                            imageVector = Icons.Filled.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(16.dp),
-                        )
+                        y += step
                     }
                 }
+
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowUp,
+                    contentDescription = null,
+                    tint = chevronColor,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 8.dp)
+                        .size(if (isTouching) 18.dp else 12.dp),
+                )
+                Icon(
+                    imageVector = Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = chevronColor,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 8.dp)
+                        .size(if (isTouching) 18.dp else 12.dp),
+                )
             }
         }
     }
@@ -823,6 +806,52 @@ private fun HoldableMouseButton(
     onPressChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    HoldableMouseSurface(
+        isHeld = isHeld,
+        description = "$label mouse button",
+        onPressChanged = onPressChanged,
+        modifier = modifier
+            .height(54.dp),
+    ) { contentColor ->
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            color = contentColor,
+        )
+    }
+}
+
+@Composable
+private fun HoldableMouseIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    isHeld: Boolean,
+    onPressChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    HoldableMouseSurface(
+        isHeld = isHeld,
+        description = contentDescription,
+        onPressChanged = onPressChanged,
+        modifier = modifier.size(48.dp),
+    ) { contentColor ->
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+@Composable
+private fun HoldableMouseSurface(
+    isHeld: Boolean,
+    description: String,
+    onPressChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable (Color) -> Unit,
+) {
     val containerColor = if (isHeld) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
@@ -836,8 +865,7 @@ private fun HoldableMouseButton(
 
     Surface(
         modifier = modifier
-            .height(54.dp)
-            .pointerInput(Unit) {
+            .pointerInput(description) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false)
                     onPressChanged(true)
@@ -847,20 +875,16 @@ private fun HoldableMouseButton(
                     onPressChanged(false)
                 }
             }
-            .semantics { contentDescription = "$label mouse button" },
+            .semantics { contentDescription = description },
         shape = MaterialTheme.shapes.medium,
         color = containerColor,
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             1.dp,
             if (isHeld) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
         ),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = contentColor,
-            )
+            content(contentColor)
         }
     }
 }
